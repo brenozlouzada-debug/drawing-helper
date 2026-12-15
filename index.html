@@ -72,6 +72,12 @@ main{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,1fr);gap:16px;p
 .notext .title,.notext .cap{display:none}
 .busy{position:absolute;inset:0;display:none;place-items:center;background:rgba(246,184,192,.94);font:700 22px Fredoka,sans-serif;color:#1b1b2f;text-align:center;padding:16px}
 .working .busy{display:grid}
+.hide{display:none!important}
+.eyePick{position:absolute;inset:0;background:rgba(20,20,35,.92);z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px}
+.eyePick[hidden]{display:none}
+.eyePick canvas{flex:1;min-height:0;max-width:100%;object-fit:contain;cursor:crosshair;border-radius:8px;background:#fff}
+.eyeBar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;color:#fff;font-size:18px}
+.grid i{position:absolute;font:700 11px Fredoka,sans-serif;font-style:normal;color:rgba(43,76,255,.75);padding:1px 4px;background:rgba(255,255,255,.7);border-radius:0 0 6px 0}
 .track{position:relative;height:30px;display:flex;gap:3px;align-items:center}
 .track span{height:12px;border-radius:6px;background:var(--line);position:relative;overflow:hidden}
 .track span i{position:absolute;inset:0 auto 0 0;background:var(--coral)}
@@ -130,24 +136,25 @@ aside{display:flex;flex-direction:column;gap:12px}
 
 <main class="wrap">
   <section class="player">
-    <div class="stage paused" id="stage" aria-label="Drawing lesson video. Press space to play or pause.">
+    <div class="stage paused" id="stage" aria-label="Drawing lesson. Press Next or the space bar to draw the next line.">
       <div class="paper" id="paper">
         <canvas id="cv"></canvas>
         <div class="grid"></div>
       </div>
       <canvas class="pip" id="pip" aria-label="Original photo"></canvas>
-      <div class="title" id="title"><div><small id="titleS">Part 1 of 3</small><b id="titleB">Outlines</b></div></div>
+      <div class="title hide" id="title"><div><small id="titleS">Part 1 of 3</small><b id="titleB">Outlines</b></div></div>
       <div class="cap" id="cap"></div>
-      <div class="big"><svg viewBox="0 0 24 24" fill="#fff"><path d="M6 4l14 8-14 8z"/></svg></div>
+      <div class="eyePick" id="eyePick" hidden><canvas id="eyeCv" aria-label="Your photo. Tap the eyes."></canvas><div class="eyeBar"><b id="eyeMsg">Tap the middle of one eye</b><button id="eyeOne" hidden>Only one eye shows</button><button id="eyeAuto">Find them for me</button><button id="eyeCancel">Cancel</button></div></div>
+      <div class="big hide"><svg viewBox="0 0 24 24" fill="#fff"><path d="M6 4l14 8-14 8z"/></svg></div>
       <div class="busy"><span id="busyTxt">Getting your drawing lesson ready&#x2026;</span></div>
     </div>
-    <div class="track" id="track"><input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="Lesson position"></div>
+    <div class="track hide" id="track"><input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="Lesson position"></div>
     <div class="bar">
-      <button id="play" aria-label="Play"><svg id="playIco" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l14 8-14 8z"/></svg><span>Play</span></button>
-      <span class="time" id="time">0:00 / 0:00</span>
-      <label class="sel">Speed <select id="speed" aria-label="Playback speed"><option value="0.25">&#xbc;&#xd7;</option><option value="0.5">&#xbd;&#xd7;</option><option value="0.75">&#xbe;&#xd7;</option><option value="1" selected>1&#xd7; Normal</option><option value="1.5">1&#xbd;&#xd7;</option><option value="2">2&#xd7;</option><option value="3">3&#xd7;</option></select></label>
+      <button id="play" class="hide" aria-label="Play"><svg id="playIco" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l14 8-14 8z"/></svg><span>Play</span></button>
+      <span class="time hide" id="time">0:00 / 0:00</span>
+      <label class="sel hide">Speed <select id="speed" aria-label="Playback speed"><option value="0.25">&#xbc;&#xd7;</option><option value="0.5">&#xbd;&#xd7;</option><option value="0.75">&#xbe;&#xd7;</option><option value="1" selected>1&#xd7; Normal</option><option value="1.5">1&#xbd;&#xd7;</option><option value="2">2&#xd7;</option><option value="3">3&#xd7;</option></select></label>
       <label class="sel">Shading <select id="shadeStyle" aria-label="Shading style"><option value="flat" selected>Gray &amp; black fills</option><option value="tone3">Smooth 3-tone</option><option value="circle">Circling</option><option value="hatch">Hatching</option><option value="cross">Cross-hatching</option><option value="stipple">Stippling</option><option value="scribble">Scribbling</option><option value="blend">Finger blend</option></select></label>
-      <label class="sel">Stop after <select id="pmode"><option value="part" selected>every step</option><option value="step">every part</option><option value="never">never</option></select></label>
+      <label class="sel hide">Stop after <select id="pmode"><option value="part" selected>every step</option><option value="step">every part</option><option value="never">never</option></select></label>
     </div>
     <div class="bar sliders">
       <label class="rng">Detail level <input type="range" id="detailLvl" min="1" max="10" value="5" step="1"><output id="detailOut">5</output></label>
@@ -156,13 +163,14 @@ aside{display:flex;flex-direction:column;gap:12px}
     <div class="bar">
       <button id="gridBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg>Show grid</button>
       <select id="gridN" aria-label="Grid size"><option value="3">3 &#xd7; 3</option><option value="4" selected>4 &#xd7; 4</option><option value="6">6 &#xd7; 6</option></select>
+      <button id="eyeBtn" title="Show where the eyes are on your photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Mark the eyes</button>
       <button id="pipBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg>Show photo</button>
-      <button id="bigBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/><path d="M4 20L20 4"/></svg><span>Hide play button</span></button>
+      <button id="bigBtn" class="hide" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/><path d="M4 20L20 4"/></svg><span>Hide play button</span></button>
       <button id="redBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 20L20 4"/><circle cx="12" cy="12" r="9"/></svg><span>Hide red</span></button>
       <button id="penBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 5l5 5L9 20H4v-5z"/><path d="M3 3l18 18"/></svg><span>Hide pencil</span></button>
       <button id="txtBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6V4h14v2M12 4v16M9 20h6"/><path d="M3 3l18 18"/></svg><span>Hide text</span></button>
       <button id="fsBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Full screen</button>
-      <button id="colBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-2 0-3 2-1 3-1a4 4 0 0 0 4-4c0-4.5-4-8-9-8z"/><circle cx="7.5" cy="11" r="1.3"/><circle cx="11" cy="7" r="1.3"/><circle cx="16" cy="8.5" r="1.3"/></svg><span>Add colour step</span></button>
+      <button id="colBtn" class="on" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-2 0-3 2-1 3-1a4 4 0 0 0 4-4c0-4.5-4-8-9-8z"/><circle cx="7.5" cy="11" r="1.3"/><circle cx="11" cy="7" r="1.3"/><circle cx="16" cy="8.5" r="1.3"/></svg><span>Remove colour step</span></button>
       <span id="msg"></span>
     </div>
   </section>
@@ -203,7 +211,7 @@ aside{display:flex;flex-direction:column;gap:12px}
       <p class="lead">It turns any photo into a drawing lesson. You draw on real paper, one small step at a time.</p>
       <div class="tutCards">
         <div class="tutCard"><b class="n">1</b><h3>Upload a photo</h3><p>Press <em>Upload a photo</em> and pick a picture, like your pet.</p></div>
-        <div class="tutCard"><b class="n">2</b><h3>Watch one step</h3><p>Press Play. A pencil draws the new lines in red.</p></div>
+        <div class="tutCard"><b class="n">2</b><h3>Watch one step</h3><p>Press Next. A pencil draws one new line in red.</p></div>
         <div class="tutCard"><b class="n">3</b><h3>Draw it on paper</h3><p>Copy those lines on your paper, then press <em>Next</em>.</p></div>
       </div>
     </div>
@@ -276,7 +284,7 @@ let lastImg = null, lastSample = true;
 const PAL = [['White', '#ffffff'], ['Yellow', '#ffd500'], ['Orange', '#ff8a00'], ['Red', '#e52421'], ['Pink', '#ff8fb8'], ['Purple', '#7b3fa0'], ['Light blue', '#5bc0eb'], ['Dark blue', '#1f4fb5'], ['Light green', '#7bc043'], ['Dark green', '#1e7b3a'], ['Brown', '#8b5a2b'], ['Peach', '#f2c29b'], ['Gray', '#9e9e9e'], ['Black', '#262626']]
   .map(([name, hex]) => ({name, hex, lab: lab(parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16))}));
 
-let W = 0, H = 0, K = 1, src = null, ev = [], steps = [], total = 0, chStart = [], guides = [], eraseIdx = -1, used = [], shapesIdx = -1, fadeIdx = -1, thick = 1, shapeEvs = [], colourOn = false;
+let W = 0, H = 0, K = 1, src = null, ev = [], steps = [], total = 0, chStart = [], guides = [], eraseIdx = -1, used = [], shapesIdx = -1, fadeIdx = -1, thick = 1, shapeEvs = [], colourOn = true, picKind = 'photo', eyesNow = [];
 let redOn = true; // new lines are shown in red unless Hide red is on
 let showPen = true; // the pencil drawing the lines, unless Hide pencil is on
 let T = 0, playing = false, turn = false, speed = 1, cacheUpto = 0, dirty = true, shownStep = -2;
@@ -864,6 +872,33 @@ function drawShapes(c, shapes, p, alpha, stroke, fill, lw) { // semi-transparent
   });
   c.restore(); return tip;
 }
+function keepBig(mk, w, h) { // the biggest pieces of a mask, with their holes filled
+  const m = w * h, id = new Int32Array(m).fill(-1), sz = []; let big = 0;
+  for (let s0 = 0; s0 < m; s0++) { if (!mk[s0] || id[s0] >= 0) continue; const k = sz.length, st = [s0]; id[s0] = k; let c = 0; while (st.length) { const i = st.pop(), x = i % w; c++; for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < m && mk[j] && id[j] < 0) { id[j] = k; st.push(j); } } sz.push(c); big = Math.max(big, c); }
+  const out = new Uint8Array(m); for (let i = 0; i < m; i++) out[i] = mk[i] && sz[id[i]] >= big * .25 ? 1 : 0;
+  const seen = new Uint8Array(m), st = []; for (let x = 0; x < w; x++) st.push(x, (h - 1) * w + x); for (let y = 0; y < h; y++) st.push(y * w, y * w + w - 1);
+  for (const i of st) if (!out[i]) seen[i] = 1; while (st.length) { const i = st.pop(); if (out[i]) continue; const x = i % w; for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < m && !out[j] && !seen[j]) { seen[j] = 1; st.push(j); } }
+  for (let i = 0; i < m; i++) if (!out[i] && !seen[i]) out[i] = 1;
+  return out;
+}
+function refineSubject(Lb, out, w, h) { // like GrabCut: learn the colours of the subject and of the background, then sort every pixel, a few times over
+  const m = w * h, band = Math.max(1, Math.round(Math.min(w, h) * .03)), bins = new Uint16Array(m);
+  for (let i = 0; i < m; i++) bins[i] = Math.min(7, Math.max(0, Lb[i * 3] / 12.6 | 0)) * 64 + Math.min(7, Math.max(0, (Lb[i * 3 + 1] + 64) / 16 | 0)) * 8 + Math.min(7, Math.max(0, (Lb[i * 3 + 2] + 64) / 16 | 0));
+  const edge = i => { const x = i % w, y = (i / w) | 0; return x < band || y < band || x >= w - band || y >= h - band; };
+  let cur = Uint8Array.from(out);
+  for (let it = 0; it < 4; it++) {
+    const hf = new Float32Array(512).fill(.3), hb = new Float32Array(512).fill(.3); let nf = 0, nb = 0;
+    for (let i = 0; i < m; i++) if (cur[i] && !edge(i)) { hf[bins[i]]++; nf++; } else { hb[bins[i]]++; nb++; }
+    if (nf < 30 || nb < 30) return out;
+    const prior = blurWH(Float32Array.from(cur), w, h, Math.max(2, Math.round(Math.min(w, h) / 12))), sc = new Float32Array(m);
+    for (let i = 0; i < m; i++) sc[i] = Math.log(hf[bins[i]] / nf) - Math.log(hb[bins[i]] / nb) + 2 * (prior[i] - .5);
+    const ss = blurWH(sc, w, h, 1), nx = new Uint8Array(m); for (let i = 0; i < m; i++) nx[i] = !edge(i) && ss[i] > 0 ? 1 : 0;
+    cur = keepBig(nx, w, h);
+  }
+  let a = 0; for (const v of cur) a += v;
+  if (a < m * .03 || a > m * .9) return out;
+  out.set(cur); return out;
+}
 function subjectOf(R, G, B, exact) { // the main subject: different from the edges of the photo, busy with detail, near the middle
   const f = 4, w = Math.ceil(W / f), h = Math.ceil(H / f), m = w * h, Lb = new Float32Array(m * 3);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = Math.min(H - 1, y * f) * W + Math.min(W - 1, x * f), q = lab(R[i], G[i], B[i]), o = (y * w + x) * 3; Lb[o] = q[0]; Lb[o + 1] = q[1]; Lb[o + 2] = q[2]; }
@@ -893,6 +928,7 @@ function subjectOf(R, G, B, exact) { // the main subject: different from the edg
   if (exact) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out[y * w + x] = exact[Math.min(H - 1, y * f + 2) * W + Math.min(W - 1, x * f + 2)];
   let area = exact ? m * .5 : 0; if (!exact) for (const v of out) area += v;
   if (area < m * .04 || area > m * .92) { area = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const dx = (x / w - .5) / .36, dy = (y / h - .5) / .4, v = dx * dx + dy * dy < 1 ? 1 : 0; out[y * w + x] = v; area += v; } } // not sure: use the middle of the picture
+  if (!exact) refineSubject(Lb, out, w, h);
   const full = exact || new Uint8Array(W * H); if (!exact) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) full[y * W + x] = out[Math.min(h - 1, (y / f) | 0) * w + Math.min(w - 1, (x / f) | 0)];
   // basic shapes: one for the whole subject, then its main parts (k-means), each an oval or a box
   const pts = []; for (let i = 0; i < m; i++) if (out[i]) pts.push(i % w, (i / w) | 0);
@@ -1006,6 +1042,288 @@ function borders(lb, cen, g, minDiff) { // the lines between regions, where ther
   for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) { const i = y * W + x, a = lb[i]; if ((lb[i + 1] !== a && far(a, lb[i + 1])) || (lb[i + W] !== a && far(a, lb[i + W]))) if (gm[i] > gt || dif(a, lb[i + 1] !== a ? lb[i + 1] : lb[i + W]) >= minDiff * 2) m[i] = 1; }
   return m;
 }
+const picKinds = new WeakMap();
+function pictureKind(img) { // a cartoon or drawing (black ink lines, flat colours) or a photo
+  if (picKinds.has(img)) return picKinds.get(img);
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, sc = 200 / Math.max(iw, ih), w = Math.max(8, Math.round(iw * sc)), h = Math.max(8, Math.round(ih * sc));
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data, g = new Float32Array(w * h); for (let i = 0; i < w * h; i++) g[i] = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2];
+  let flat = 0, ink = 0, tot = 0;
+  for (let y = 3; y < h - 3; y++) for (let x2 = 3; x2 < w - 3; x2++) {
+    const i = y * w + x2, o = i * 4; tot++;
+    const dx = Math.abs(d[o] - d[o + 4]) + Math.abs(d[o + 1] - d[o + 5]) + Math.abs(d[o + 2] - d[o + 6]), dy = Math.abs(d[o] - d[o + w * 4]) + Math.abs(d[o + 1] - d[o + w * 4 + 1]) + Math.abs(d[o + 2] - d[o + w * 4 + 2]);
+    if (dx < 18 && dy < 18) flat++;
+    if (g[i] < 80) for (const r of [2, 3]) if ((g[i - r] > g[i] + 50 && g[i + r] > g[i] + 50) || (g[i - r * w] > g[i] + 50 && g[i + r * w] > g[i] + 50)) { ink++; break; }
+  }
+  flat /= tot || 1; ink /= tot || 1;
+  const k = ink > .025 || (flat > .7 && ink > .012) ? 'cartoon' : 'photo';
+  picKinds.set(img, k); return k;
+}
+function cutPath(p, a, b) { // the part of a line between two distances along it
+  const P = p.pts, out = []; let s0 = 0;
+  for (let i = 2; i < P.length; i += 2) {
+    const x0 = P[i - 2], y0 = P[i - 1], x1 = P[i], y1 = P[i + 1], sl = Math.hypot(x1 - x0, y1 - y0);
+    if (s0 + sl >= a && s0 <= b) {
+      if (!out.length) { const f = sl ? Math.max(0, (a - s0) / sl) : 0; out.push(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f); }
+      if (s0 + sl <= b) out.push(x1, y1); else { const f = sl ? (b - s0) / sl : 0; out.push(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f); break; }
+    }
+    s0 += sl;
+  }
+  let len = 0; for (let i = 2; i < out.length; i += 2) len += Math.hypot(out[i] - out[i - 2], out[i + 1] - out[i - 1]);
+  return {...p, pts: out, len};
+}
+function strokeSteps(paths, nSteps) { // cut the lines into about nSteps clear pieces; each piece starts where the last one ended when it can
+  const L = paths.reduce((t, q) => t + q.len, 0); if (!L) return [];
+  const want = L / Math.max(1, nSteps), segs = [];
+  for (const p of paths) { const k = Math.max(1, Math.round(p.len / (want * 1.25))); for (let j = 0; j < k; j++) { const q = cutPath(p, p.len * j / k, p.len * (j + 1) / k); if (q.pts.length >= 4 && q.len > 1) segs.push(q); } }
+  const groups = []; let cur = [], acc = 0, last = null;
+  for (const q of order(segs)) {
+    const far = last && Math.hypot(q.pts[0] - last[0], q.pts[1] - last[1]) > K / 8;
+    if (cur.length && (acc >= want * .8 || (far && acc >= want * .4))) { groups.push(cur); cur = []; acc = 0; }
+    cur.push(q); acc += q.len; last = [q.pts[q.pts.length - 2], q.pts[q.pts.length - 1]];
+  }
+  if (cur.length) { if (groups.length && acc < want * .3) groups[groups.length - 1].push(...cur); else groups.push(cur); }
+  return groups;
+}
+const eyeTaps = new WeakMap(); // picture -> where the person tapped the eyes
+function findEyes(d, gc, mask, cartoon) { // two eyes: round spots that stand out (dark, or a bright colour like blue), side by side near the top
+  const n = W * H; let x0 = W, x1 = 0, y0 = H, y1 = 0;
+  for (let i = 0; i < n; i += 3) if (mask[i]) { const x = i % W, y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 - x0 < 20 || y1 - y0 < 20) return [];
+  const yMax = Math.min(H - 1, y0 + (y1 - y0) * (cartoon ? .75 : .6));
+  const Rr = new Float32Array(n), Gg = new Float32Array(n), Bb = new Float32Array(n); for (let i = 0; i < n; i++) { Rr[i] = d[i * 4]; Gg[i] = d[i * 4 + 1]; Bb[i] = d[i * 4 + 2]; }
+  const blobs = [], darks = []; let typ;
+  for (const r of [Math.max(3, Math.round(K / 40))]) { // big round eyes, and small almond eyes inside dark fur
+    const small = r < K / 60, mg = blur(gc, r), mR = blur(Rr, r), mG = blur(Gg, r), mB = blur(Bb, r); typ = new Uint8Array(n);
+    for (let y = y0; y <= yMax; y++) for (let x = x0; x <= x1; x++) {
+      const i = y * W + x; if (!mask[i]) continue;
+      const sat = Math.max(Rr[i], Gg[i], Bb[i]) - Math.min(Rr[i], Gg[i], Bb[i]), cd = Math.hypot(Rr[i] - mR[i], Gg[i] - mG[i], Bb[i] - mB[i]);
+      if (sat > 50 && cd > 50) typ[i] = 2; else if (mg[i] - gc[i] > (small ? 22 : 30) && gc[i] < (small ? 125 : 100)) typ[i] = 1;
+    }
+    const seen = new Uint8Array(n);
+    for (let s0 = 0; s0 < n; s0++) {
+      if (!typ[s0] || seen[s0]) continue; const t = typ[s0], st = [s0], comp = [s0]; seen[s0] = 1;
+      while (st.length) { const i = st.pop(), x = i % W; for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < n && typ[j] === t && !seen[j]) { seen[j] = 1; st.push(j); comp.push(j); } }
+      const A = comp.length, re = Math.sqrt(A / Math.PI); if (re < Math.max(2, K / 200) || re > K / (cartoon ? 12 : small ? 30 : 8)) continue;
+      let bx0 = W, bx1 = 0, by0 = H, by1 = 0, sx = 0, sy = 0, con = 0, cr = 0, cg = 0, cb = 0;
+      for (const i of comp) { const x = i % W, y = (i / W) | 0; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; sx += x; sy += y; con += t === 2 ? Math.hypot(Rr[i] - mR[i], Gg[i] - mG[i], Bb[i] - mB[i]) : mg[i] - gc[i]; cr += Rr[i]; cg += Gg[i]; cb += Bb[i]; }
+      const bw = bx1 - bx0 + 1, bh = by1 - by0 + 1; if (Math.max(bw, bh) > (small ? 3.2 : 2.4) * Math.min(bw, bh) || A < (cartoon ? .45 : small ? .45 : .55) * bw * bh) continue; // round or almond spots only
+      if (t === 1) darks.push({x: sx / A + .5, y: sy / A + .5, rx: bw / 2, ry: bh / 2, re, con: con / A, lum: (.299 * cr + .587 * cg + .114 * cb) / A});
+      if (re > K / (cartoon ? 12 : 20)) continue;
+      if (t === 1 && !cartoon && (con / A < (small ? 18 : 22) || bh > bw * 1.45)) continue; // a dark eye is darker than the fur around it, and not tall and thin
+      blobs.push({x: sx / A + .5, y: sy / A + .5, rx: bw / 2, ry: bh / 2, re, t, con: con / A, col: [cr / A, cg / A, cb / A], comp, small});
+    }
+  }
+  const shine = b => { let c = 0; for (let y = Math.max(0, b.y - b.ry | 0); y <= Math.min(H - 1, b.y + b.ry); y++) for (let x = Math.max(0, b.x - b.rx | 0); x <= Math.min(W - 1, b.x + b.rx); x++) { if (((x - b.x) / b.rx) ** 2 + ((y - b.y) / b.ry) ** 2 > .8) continue; const i = y * W + x; if (gc[i] > 232 && Math.max(Rr[i], Gg[i], Bb[i]) - Math.min(Rr[i], Gg[i], Bb[i]) < 30) c++; } return c >= 3; };
+  if (cartoon) for (let k = blobs.length - 1; k >= 0; k--) if (blobs[k].t !== 1 || !shine(blobs[k])) blobs.splice(k, 1); // a cartoon eye is dark with a white shine in it (not a wheel, not a leg)
+  let best = null, bs = 0;
+  for (let a = 0; a < blobs.length; a++) for (let b = a + 1; b < blobs.length; b++) {
+    const P = blobs[a], Q = blobs[b], rr = (P.re + Q.re) / 2, dx = Math.abs(P.x - Q.x), dy = Math.abs(P.y - Q.y);
+    if (P.t !== Q.t || P.small !== Q.small || dy > rr * 1.2 + K / 150 || dx < rr * 2.4 || dx > rr * (P.small ? 16 : 11) || Math.max(P.re, Q.re) > 1.6 * Math.min(P.re, Q.re)) continue;
+    if (Math.sqrt(dist(lab(...P.col), lab(...Q.col))) > (P.t === 1 ? 16 : 22)) continue; // two eyes are the same colour
+    const sc = (P.con + Q.con) * (1 - dy / (rr * 3 + 1)) * (P.t === 2 ? 1.3 : 1);
+    if (sc > bs) { bs = sc; best = [P, Q]; }
+  }
+  if (!best || bs < (best[0].t === 1 && !cartoon ? 50 : 70)) return []; // only a clear pair: a wrong eye is worse than none
+  return best.sort((a, b) => a.x - b.x).map(eyeShape);
+}
+function eyeShape(e) { // the eye's own outline: walk out from the middle in every direction to the edge of the spot
+  {
+    const inn = new Set(e.comp), pts = [], R0 = Math.max(e.rx, e.ry) * 2 + 3;
+    for (let k = 0; k <= 36; k++) { const a = k / 36 * Math.PI * 2 - Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a); let r = 1;
+      for (let t = 1; t < R0; t += .5) { const x = Math.round(e.x - .5 + ca * t), y = Math.round(e.y - .5 + sa * t); if (inn.has(y * W + x)) r = t; }
+      pts.push(e.x + ca * (r + 1.2), e.y + sa * (r + 1.2)); }
+    const sm2 = pts.map((v, i) => i % 2 ? v : v); let len = 0; for (let i = 2; i < pts.length; i += 2) len += Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1]);
+    const {comp, ...rest} = e; return {...rest, line: {pts: sm2, len, col: '#202024'}};
+  }
+}
+function eyesAt(gc, d, taps) { // the person showed us where the eyes are: take the eye spot around each tap, straight from the photo
+  const n = W * H, pts = taps.map(([u, v]) => [u * W, v * H]).sort((a, b) => a[0] - b[0]), sp = pts.length > 1 ? Math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]) : K / 7;
+  const rL = Math.max(3, Math.round(Math.max(sp * .3, K / 40))), lm = blur(gc, rL), ch = [0, 1, 2].map(c => { const a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = d[i * 4 + c]; return a; }), mc = ch.map(a => blur(a, rL));
+  const val = new Float32Array(n); for (let i = 0; i < n; i++) val[i] = Math.max(lm[i] - gc[i], .8 * Math.hypot(ch[0][i] - mc[0][i], ch[1][i] - mc[1][i], ch[2][i] - mc[2][i]));
+  const vs = blur(val, 1), lim = Math.max(4, Math.min(K / 10, sp * .26));
+  const grab = ([px, py], lim, ell) => {
+    let sv = -1, si = -1; const rs = Math.max(2, lim * .35);
+    for (let y = Math.max(0, py - rs | 0); y <= Math.min(H - 1, py + rs); y++) for (let x = Math.max(0, px - rs | 0); x <= Math.min(W - 1, px + rs); x++) { const i = y * W + x; if (Math.hypot(x - px, y - py) <= rs && vs[i] > sv) { sv = vs[i]; si = i; } }
+    const comp = []; if (si >= 0 && sv >= 15) { const sx0 = si % W, sy0 = (si / W) | 0, seen = new Set([si]), st = [si];
+      while (st.length) { const i = st.pop(), x = i % W, y = (i / W) | 0; if (Math.hypot(x - sx0, y - sy0) > lim || vs[i] < sv * .42 || (ell && ((x - px) / ell[0]) ** 2 + ((y - py) / ell[1]) ** 2 > 1)) continue; comp.push(i); for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < n && !seen.has(j)) { seen.add(j); st.push(j); } } }
+    if (comp.length < 8) { const r = Math.max(3, sp * .13); for (let y = Math.max(0, py - r | 0); y <= Math.min(H - 1, py + r); y++) for (let x = Math.max(0, px - r | 0); x <= Math.min(W - 1, px + r); x++) if (Math.hypot(x - px, (y - py) * 1.3) <= r) comp.push(y * W + x); } // nothing stands out: a plain eye shape right there
+    let x0 = W, x1 = 0, y0 = H, y1 = 0, sx = 0, sy = 0, r = 0, g = 0, b = 0;
+    for (const i of comp) { const x = i % W, y = (i / W) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); sx += x; sy += y; r += d[i * 4]; g += d[i * 4 + 1]; b += d[i * 4 + 2]; }
+    const A = comp.length || 1;
+    return {x: sx / A + .5, y: sy / A + .5, rx: (x1 - x0 + 1) / 2, ry: (y1 - y0 + 1) / 2, re: Math.sqrt(A / Math.PI), t: 1, con: sv, col: [r / A, g / A, b / A], comp};
+  };
+  let eyes = pts.map(p => grab(p, lim));
+  if (eyes.length === 2) { // two eyes are the same size: if one spilled into dark fur, take it again, no bigger than the other
+    const [a, b] = eyes, big = a.re > b.re ? 0 : 1, sm = eyes[1 - big];
+    if (eyes[big].re > sm.re * 1.5) eyes[big] = grab(pts[big], lim, [Math.max(3, sm.rx * 1.3), Math.max(3, sm.ry * 1.4)]);
+  }
+  return eyes.map(eyeShape);
+}
+function drawEyes(eyes, gc, d, colour) { // the eyes are drawn with the pencil like a person would: the eye shape, the coloured part, the pupil and the shine, all where the photo has them
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  const P = (pts) => { let len = 0; for (let i = 2; i < pts.length; i += 2) len += Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1]); return {pts, len}; };
+  const ring = (cx, cy, rx, ry, clip) => { const pts = []; for (let k = 0; k <= 32; k++) { const a = k / 32 * Math.PI * 2 - Math.PI / 2; let X = cx + Math.cos(a) * rx, Y = cy + Math.sin(a) * ry; if (clip) Y = clip(X, Y); pts.push(X, Y); } return pts; };
+  const lum = (r, g, b) => .299 * r + .587 * g + .114 * b, grey = v => colHex(v, v, v), cartoon = picKind === 'cartoon', two = eyes.length === 2;
+  const sRi = two ? (Math.max(eyes[0].rx, eyes[0].ry) + Math.max(eyes[1].rx, eyes[1].ry)) / 2 : 0, sRx = two ? Math.min(eyes[0].rx, eyes[1].rx) : 0, sRy = two ? Math.min(eyes[0].ry, eyes[1].ry) : 0; // two eyes are the same size
+  for (const e of eyes) {
+    const own = cartoon && e.t === 1, ex2 = two ? sRx : e.rx, ey2 = two ? sRy : e.ry;
+    const ri = Math.max(2.5, e.t === 2 ? (two ? sRi : Math.max(e.rx, e.ry)) * .92 : own ? Math.min(e.rx, e.ry * 1.2) : Math.min((ey2 + 1) * 1.05, (ex2 + 1) * .7)), dark = own && lum(...e.col) < 60;
+    // the shine: the brightest little spot inside the eye in the photo
+    let hx = -1, hy = -1, hv = 0, sum = 0, cnt = 0;
+    for (let y = Math.max(0, e.y - e.ry | 0); y <= Math.min(H - 1, e.y + e.ry); y++) for (let X = Math.max(0, e.x - e.rx | 0); X <= Math.min(W - 1, e.x + e.rx); X++) { if (((X - e.x) / (e.rx + .5)) ** 2 + ((y - e.y) / (e.ry + .5)) ** 2 > 1) continue; const v = gc[y * W + X]; sum += v; cnt++; if (v > hv) { hv = v; hx = X; hy = y; } }
+    const mean = cnt ? sum / cnt : 0, shine = hv > 140 && hv - mean > 40;
+    let hr = ri * .22; if (shine) { let m = 0; for (let y = Math.max(0, hy - ri | 0); y <= Math.min(H - 1, hy + ri); y++) for (let X = Math.max(0, hx - ri | 0); X <= Math.min(W - 1, hx + ri); X++) if (gc[y * W + X] > hv - 30 && Math.hypot(X - hx, y - hy) < ri * .6) m++; hr = Math.max(ri * .14, Math.min(ri * .32, Math.sqrt(m / Math.PI))); }
+    else { hx = e.x - ri * .3; hy = e.y - ri * .35; }
+    // the pupil: the darkest part of the coloured eye
+    let px = e.x, py = e.y, pv = 1e9; for (let y = Math.max(0, e.y - ri * .5 | 0); y <= Math.min(H - 1, e.y + ri * .5); y++) for (let X = Math.max(0, e.x - ri * .5 | 0); X <= Math.min(W - 1, e.x + ri * .5); X++) { const i = y * W + X, v = gc[i] + (i > W ? gc[i - 1] + gc[i + 1] + gc[i - W] + gc[i + W] : 0); if (v < pv) { pv = v; px = X; py = y; } }
+    const pr = ri * (e.t === 2 ? .42 : .5);
+    let lines, ax, ay, lid;
+    if (!own) { // an eye in a photo: an almond shape with the round coloured part inside it
+      if (e.t === 2) { ax = ri * 1.6; ay = Math.max(ey2, ri * .8) * 1.06; } else { ax = ex2 + 1.5; ay = ey2 + 1.5; }
+      lid = (X, Y) => { const u = Math.max(0, 1 - ((X - e.x) / ax) ** 2), h = ay * Math.pow(u, .75); return Math.max(e.y - h * .98, Math.min(e.y + h * .9, Y)); };
+      const al = []; for (let k = 0; k <= 16; k++) { const X = e.x - ax + 2 * ax * k / 16; al.push(X, e.y - ay * Math.pow(Math.max(0, 1 - ((X - e.x) / ax) ** 2), .75)); }
+      for (let k = 15; k >= 0; k--) { const X = e.x - ax + 2 * ax * k / 16; al.push(X, e.y + ay * .92 * Math.pow(Math.max(0, 1 - ((X - e.x) / ax) ** 2), .75)); }
+      lines = [P(al), P(ring(e.x, e.y, ri, ri, lid)), P(ring(px, py, pr, pr, lid))];
+    } else { // a cartoon eye: its own shape from the picture; if it has white in it, the dark pupil inside
+      ax = e.rx + 1.5; ay = e.ry + 1.5; lid = null;
+      let wc = 0, all = 0, dx = 0, dy = 0, dc = 0; const R2 = Math.max(e.rx, e.ry) * 1.6;
+      for (let y = Math.max(0, e.y - R2 | 0); y <= Math.min(H - 1, e.y + R2); y++) for (let X = Math.max(0, e.x - R2 | 0); X <= Math.min(W - 1, e.x + R2); X++) { const r2 = ((X - e.x) / (e.rx + 1)) ** 2 + ((y - e.y) / (e.ry + 1)) ** 2; if (r2 > 1.6) continue; const v = gc[y * W + X]; if (r2 < 1) { all++; if (v > 200) wc++; } if (r2 < .5 && v < 70) { dx += X; dy += y; dc++; } }
+      e.white = all && wc / all > .12 && dc > 6;
+      if (e.white) { px = dx / dc; py = dy / dc; e.pr = Math.max(2, Math.min(Math.min(e.rx, e.ry) * .8, Math.sqrt(dc / Math.PI) * 1.1)); }
+      lines = [e.line, ...(e.white ? [P(ring(px, py, e.pr, e.pr))] : dark ? [] : [P(ring(px, py, pr, pr))])];
+      if (e.white) { let sx = 0, sy = 0, c = 0; for (let y = Math.max(0, py - e.pr | 0); y <= Math.min(H - 1, py + e.pr); y++) for (let X = Math.max(0, px - e.pr | 0); X <= Math.min(W - 1, px + e.pr); X++) if (Math.hypot(X - px, y - py) < e.pr * .95 && gc[y * W + X] > 200) { sx += X; sy += y; c++; }
+        if (c) { hx = sx / c; hy = sy / c; hr = Math.max(1.5, Math.min(e.pr * .45, Math.sqrt(c / Math.PI))); } else { hx = px - e.pr * .35; hy = py - e.pr * .35; hr = e.pr * .3; } } // the shine sits in the pupil
+    }
+    lines.forEach(q => q.col = '#202024');
+    e.lines = lines; e.ax = ax * 1.2 + 2; e.ay = ay * 1.25 + 2;
+    // the colouring of this eye, done with pencils: flat colours, not a copy of the photo
+    const [r, g, b] = e.col, L = lum(r, g, b), f = e.t === 2 ? Math.min(1.25, 150 / Math.max(60, L)) : own ? 1 : Math.min(1.6, 85 / Math.max(30, L));
+    const iris = colour ? colHex(r * f, g * f, b * f) : grey(Math.min(200, L * f)), pupil = '#151518', rim = colour ? '#2a2628' : '#2a2a2a';
+    x.save();
+    if (!own) { x.fillStyle = rim; x.beginPath(); const al = lines[0].pts; x.moveTo(al[0], al[1]); for (let i = 2; i < al.length; i += 2) x.lineTo(al[i], al[i + 1]); x.closePath(); x.fill(); x.clip(); }
+    else { x.beginPath(); const al = lines[0].pts; x.moveTo(al[0], al[1]); for (let i = 2; i < al.length; i += 2) x.lineTo(al[i], al[i + 1]); x.closePath(); x.fillStyle = e.white ? '#ffffff' : dark ? '#1d1b1c' : iris; x.fill(); x.clip(); if (e.white) { x.fillStyle = '#1d1b1c'; x.beginPath(); x.arc(px, py, e.pr, 0, Math.PI * 2); x.fill(); } }
+    if (!own) { x.fillStyle = iris; x.beginPath(); x.arc(e.x, e.y, ri, 0, Math.PI * 2); x.fill(); x.strokeStyle = colour ? colHex(r * .55, g * .55, b * .55) : '#555'; x.lineWidth = Math.max(1, ri * .16); x.stroke(); }
+    if (!dark && !e.white) { x.fillStyle = pupil; x.beginPath(); x.arc(px, py, pr, 0, Math.PI * 2); x.fill(); }
+    x.fillStyle = '#ffffff'; x.beginPath(); x.arc(hx, hy, hr, 0, Math.PI * 2); x.fill();
+    x.restore();
+  }
+  return c;
+}
+function faceParts(gc, d, eyes, mask, avoid) { // the important little things of a face: the nose, the mouth and the lines between them
+  const out = {nose: null, mouth: [], lines: []}; if (eyes.length < 2) return out; // with one eye (a face from the side) we can't tell where the nose is
+  const ex = eyes.reduce((t, e) => t + e.x, 0) / eyes.length, ey = eyes.reduce((t, e) => t + e.y, 0) / eyes.length;
+  const De = eyes.length > 1 ? Math.hypot(eyes[1].x - eyes[0].x, eyes[1].y - eyes[0].y) : Math.max(eyes[0].rx, eyes[0].ry) * 5;
+  const x0 = Math.max(1, ex - De * 1.05 | 0), x1 = Math.min(W - 2, ex + De * 1.05 | 0), y0 = Math.max(1, ey - De * .55 | 0), y1 = Math.min(H - 2, ey + De * 1.75 | 0), n = W * H;
+  const inEyeZone = (X, Y) => eyes.some(e => ((X - e.x) / ((e.ax || e.rx * 1.6) * 1.15 + 2)) ** 2 + ((Y - e.y) / ((e.ay || e.ry * 1.6) * 1.15 + 2)) ** 2 < 1);
+  // the nose: below the eyes, in the middle. In a photo it is the darkest round spot there; in a cartoon it is a little shape of its own colour (like pink)
+  const toon = picKind === 'cartoon', sy0 = ey + De * .3 | 0, sy1 = Math.min(H - 2, ey + De * 1.3 | 0), sx0 = Math.max(1, ex - De * .4 | 0), sx1 = Math.min(W - 2, ex + De * .4 | 0);
+  const nv = new Float32Array(n); let fr = 0, fg = 0, fb = 0, fc = 0, mean = 0;
+  for (let y = sy0; y <= sy1; y++) for (let X = sx0; X <= sx1; X++) { const i = y * W + X; if (gc[i] >= 100) { fr += d[i * 4]; fg += d[i * 4 + 1]; fb += d[i * 4 + 2]; fc++; } mean += gc[i]; }
+  mean /= Math.max(1, (sy1 - sy0 + 1) * (sx1 - sx0 + 1)); fr /= fc || 1; fg /= fc || 1; fb /= fc || 1;
+  for (let y = Math.max(0, sy0 - De * .5 | 0); y <= Math.min(H - 1, sy1 + De * .5); y++) for (let X = Math.max(0, sx0 - De * .5 | 0); X <= Math.min(W - 1, sx1 + De * .5); X++) { const i = y * W + X; nv[i] = toon ? (gc[i] >= 100 && Math.hypot(d[i * 4] - fr, d[i * 4 + 1] - fg, d[i * 4 + 2] - fb) > 55 ? 255 : 0) : 255 - gc[i]; }
+  const nvb = blur(nv, Math.max(2, Math.round(De / 16))), off = new Uint8Array(n), ke = toon ? 1 : Math.max(2, Math.round(De / 22));
+  let noseC = null;
+  for (let tries = 0; tries < 4 && !noseC; tries++) { // the strongest spot first; a line (like a chin) is not a nose, so then try the next one
+    let pk = 0, pi = -1;
+    for (let y = sy0; y <= sy1; y++) for (let X = sx0; X <= sx1; X++) { const i = y * W + X; if (off[i]) continue; const v = nvb[i] * (1 - .6 * Math.abs(X - ex) / De); if (v > pk) { pk = v; pi = i; } }
+    if (pi < 0 || (toon ? pk < 60 : 255 - nvb[pi] > mean - 35)) break;
+    const px0 = pi % W, py0 = (pi / W) | 0, nb = 255 - nvb[pi];
+    let first = null;
+    for (const f of toon ? [.5] : [.45, .35, .25]) {
+      const seen = new Set([pi]), st = [pi], cm = new Uint8Array(n), thr = toon ? 128 : 255 - (nb + (mean - nb) * f); let cnt = 0;
+      while (st.length && cnt < n * .02) { const i = st.pop(), X = i % W, Y = (i / W) | 0; if (Math.hypot(X - px0, Y - py0) > De * .45 || nv[i] < thr) continue; cm[i] = 1; cnt++; for (const j of [i - 1, i + 1, i - W, i + W]) if (!seen.has(j)) { seen.add(j); st.push(j); } }
+      const er = blur(Float32Array.from(cm), ke), op = new Uint8Array(n); for (let i = 0; i < n; i++) op[i] = er[i] > .97 ? 1 : 0; // cut off thin bits (like the line of the mouth) that hang from the nose
+      if (!first) first = cm; const gw = blur(Float32Array.from(op), ke), comp = []; for (const i of seen) if (cm[i] && gw[i] > .03) comp.push(i);
+      let bx0 = W, bx1 = 0, by0 = H, by1 = 0, sx = 0, sy = 0; for (const i of comp) { const X = i % W, Y = (i / W) | 0; bx0 = Math.min(bx0, X); bx1 = Math.max(bx1, X); by0 = Math.min(by0, Y); by1 = Math.max(by1, Y); sx += X; sy += Y; }
+      const bw = bx1 - bx0 + 1, bh = by1 - by0 + 1;
+      if (comp.length > (De * .05) ** 2 * 3 && bw < De * .85 && bh < De * .62 && bh < bw * 1.3 && bh > bw * .35 && comp.length > .45 * bw * bh) {
+        const sh = eyeShape({x: sx / comp.length + .5, y: sy / comp.length + .5, rx: bw / 2, ry: bh / 2, comp});
+        let r = 0, g = 0, b = 0; for (const i of comp) { r += d[i * 4]; g += d[i * 4 + 1]; b += d[i * 4 + 2]; } noseC = {x: sh.x, y: sh.y, rx: bw / 2, ry: bh / 2}; out.nose = {...sh.line, col: '#202024'}; out.noseFill = [r / comp.length, g / comp.length, b / comp.length]; break;
+      }
+    }
+    if (!noseC) { const gr = blur(Float32Array.from(first), ke); for (let i = 0; i < n; i++) if (gr[i] > .02) off[i] = 1; off[pi] = 1; }
+  }
+  // thin dark lines (the mouth, the line under the nose, folds): darker than both sides
+  const g1 = blur(gc, 1), L = new Float32Array(n), dirs = [[1, 0], [0, 1], [.71, .71], [.71, -.71]], ws = [Math.max(1.5, De / 34), Math.max(2.5, De / 18)];
+  const vals = [];
+  for (let y = y0; y <= y1; y++) for (let X = x0; X <= x1; X++) {
+    const i = y * W + X; if (mask && !mask[i]) continue; let best = 0;
+    for (const w of ws) for (const [dx, dy] of dirs) { const ax = Math.round(dx * w), ay = Math.round(dy * w), X1 = X + ax, Y1 = y + ay, X2 = X - ax, Y2 = y - ay; if (X1 < 0 || X2 < 0 || X1 >= W || X2 >= W || Y1 < 0 || Y2 < 0 || Y1 >= H || Y2 >= H) continue; const v = Math.min(g1[Y1 * W + X1], g1[Y2 * W + X2]) - g1[i]; if (v > best) best = v; }
+    L[i] = best; vals.push(best);
+  }
+  if (vals.length < 50) return out;
+  const t = Math.max(18, pct(Float32Array.from(vals), [.94])[0]), m = new Uint8Array(n);
+  for (let y = y0; y <= y1; y++) for (let X = x0; X <= x1; X++) { const i = y * W + X; if (L[i] > t && g1[i] < 175 && !(avoid && avoid[i]) && !inEyeZone(X, y) && !(noseC && ((X - noseC.x) / (noseC.rx + 3)) ** 2 + ((y - noseC.y) / (noseC.ry + 3)) ** 2 < 1)) m[i] = 1; }
+  thin(m);
+  const ps = joinPaths(trace(m, De / 25), De / 10).map(p => ease(p, De / 30)).filter(p => p.len >= De * .2);
+  for (const p of ps) { let sy = 0, dk = 0, c = 0; for (let i = 0; i < p.pts.length; i += 2) { sy += p.pts[i + 1]; dk += L[(p.pts[i + 1] | 0) * W + (p.pts[i] | 0)]; c++; } p.cy = sy / c; p.score = p.len * dk / c; p.col = '#202024'; }
+  ps.sort((a, b) => b.score - a.score);
+  const nyc = noseC ? noseC.y : ey + De * .8;
+  // the mouth: follow the darkest line across, under the nose, one column at a time
+  const nxc = noseC ? noseC.x : ex, nbot = noseC ? noseC.y + noseC.ry : ey + De * .9, my0 = (noseC ? noseC.y + noseC.ry * .3 : nbot) + 2 | 0, my1 = Math.min(H - 3, nbot + De * .7 | 0), mx0 = Math.max(2, nxc - De * .6 | 0), mx1 = Math.min(W - 3, nxc + De * .6 | 0);
+  const hr = (X, y) => { let b = 0; for (const w of ws) { const ww = Math.round(w); if (y - ww < 0 || y + ww >= H) continue; const v = Math.min(g1[(y - ww) * W + X], g1[(y + ww) * W + X]) - g1[y * W + X]; if (v > b) b = v; } return b; };
+  if (my1 - my0 > 4 && (!toon || true)) {
+    const col = []; let top = 0;
+    for (let X = mx0; X <= mx1; X++) { let by = -1, bv = 0; for (let y = my0; y <= my1; y++) { const v = hr(X, y) * (g1[y * W + X] < 175 ? 1 : 0); if (v > bv) { bv = v; by = y; } } col[X - mx0] = [by, bv]; if (Math.abs(X - nxc) < De * .2 && bv > top) top = bv; }
+    const thrM = Math.max(8, Math.min(16, top * .25)); let c0 = -1, cv = 0; for (let X = mx0; X <= mx1; X++) { const [by, bv] = col[X - mx0]; if (Math.abs(X - nxc) < De * .2 && bv > cv) { cv = bv; c0 = X; } }
+    if (c0 >= 0 && cv >= 14) {
+      const walk = dir => { const pts = []; let y = col[c0 - mx0][0], miss = 0; for (let X = c0 + dir; X >= mx0 && X <= mx1; X += dir) { let by = y, bv = 0; for (let yy = Math.max(my0, y - 2); yy <= Math.min(my1 + 4, y + 2); yy++) { const v = hr(X, yy) * (g1[yy * W + X] < 175 ? 1 : 0); if (v > bv) { bv = v; by = yy; } } if (bv < thrM) { if (++miss > 4) break; } else { miss = 0; y = by; } pts.push(X, y); } while (miss-- > 0 && pts.length > 2) pts.splice(-2); return pts; };
+      const R = walk(1), Lp = walk(-1), pts = []; for (let k = Lp.length - 2; k >= 0; k -= 2) pts.push(Lp[k], Lp[k + 1]); pts.push(c0, col[c0 - mx0][0]); pts.push(...R);
+      if (pts.length >= 2 * De * .12) { const q = ease(mkPath(pts), De / 25); q.col = '#202024'; let inA = 0; for (let i = 0; i < q.pts.length; i += 2) if (avoid && avoid[(q.pts[i + 1] | 0) * W + (q.pts[i] | 0)]) inA++;
+        if (inA < q.pts.length / 4) { out.mouth.push(q); const my = col[c0 - mx0][0]; // and the short line from the nose down to the mouth, when the photo has one
+          if (noseC && my - nbot > De * .1) { let s = 0, c = 0; for (let y = nbot + 1 | 0; y < my - 1; y++) { let b = 0; for (const w of ws) { const ww = Math.round(w), X = nxc | 0; const v = Math.min(g1[y * W + X - ww], g1[y * W + X + ww]) - g1[y * W + X]; if (v > b) b = v; } s += b; c++; } if (c && s / c > 8) { const pp = [nxc, nbot, nxc, my]; out.mouth.unshift({pts: pp, len: my - nbot, col: '#202024'}); } } } }
+    }
+  }
+  for (const p of ps.slice(0, 8)) { let sx = 0; for (let i = 0; i < p.pts.length; i += 2) sx += p.pts[i]; sx /= p.pts.length / 2; if (p.cy > nyc && p.cy < nyc + De * .85 && Math.abs(sx - ex) < De * .55) { if (!out.mouth.length) out.mouth.push(p); } else if (p.cy <= nyc) out.lines.push(p); }
+  if (noseC && !toon && out.mouth.length) { // a photo's mouth line is often faint and short: draw it as a clear mouth, where the photo has it and at least as wide as the nose
+    const q = out.mouth[out.mouth.length - 1], P = q.pts; let a0 = 1e9, a1 = -1e9, sy = 0; for (let i = 0; i < P.length; i += 2) { a0 = Math.min(a0, P[i]); a1 = Math.max(a1, P[i]); sy += P[i + 1]; } sy /= P.length / 2;
+    if (a1 - a0 < noseC.rx * 2.2 && sy > noseC.y) { const hw = Math.max((a1 - a0) / 2, noseC.rx * .95), cx = (a0 + a1) / 2 * .5 + noseC.x * .5, dip = Math.max(1.5, hw * .16), pts = [];
+      for (let k = 0; k <= 20; k++) { const u = k / 20 * 2 - 1, X = cx + u * hw; pts.push(X, sy - dip * .6 * Math.abs(u) ** 2 + dip * Math.sin(Math.abs(u) * Math.PI) * .9); }
+      const m2 = mkPath(pts); m2.col = '#202024'; out.mouth[out.mouth.length - 1] = m2;
+      if (sy - (noseC.y + noseC.ry) > 3 && !out.mouth.some(p => p.pts.length === 4)) out.mouth.unshift({pts: [noseC.x, noseC.y + noseC.ry - 1, cx, sy], len: sy - noseC.y - noseC.ry + 1, col: '#202024'}); }
+  }
+  return out;
+}
+const colHex = (r, g, b) => '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+const pencilName = i => i === DG ? 'Dark gray' : PAL[i].name;
+function colourFills(R, G, B, mask, k, photo) { // the real colours of the subject as a few flat areas; each colour is one step
+  const n = W * H, L0 = new Float32Array(n), A0 = new Float32Array(n), B0 = new Float32Array(n), idx = [];
+  for (let i = 0; i < n; i++) if (mask[i]) { const q = lab(R[i], G[i], B[i]); L0[i] = q[0]; A0[i] = q[1]; B0[i] = q[2]; if (i % 7 === 0) idx.push(i); }
+  if (idx.length < 50) return [];
+  if (photo) { // a photo: big soft areas of light and shade, not every wrinkle and hair (inside the subject only)
+    const rb = Math.max(2, Math.round(K / 110)), mw = blur(Float32Array.from(mask), rb), sL = blur(L0, rb), sA = blur(A0, rb), sB = blur(B0, rb);
+    for (let i = 0; i < n; i++) if (mask[i] && mw[i] > .05 && !(L0[i] > 86 && Math.hypot(A0[i], B0[i]) < 10)) { L0[i] = sL[i] / mw[i]; A0[i] = sA[i] / mw[i]; B0[i] = sB[i] / mw[i]; }
+  }
+  const dist2 = (i, C) => (L0[i] - C[0]) ** 2 + ((A0[i] - C[1]) ** 2 + (B0[i] - C[2]) ** 2) * 1.4;
+  const s0 = idx[(idx.length / 2) | 0], cen = [[L0[s0], A0[s0], B0[s0]]], dd = new Float32Array(idx.length).fill(1e18);
+  while (cen.length < k) { let best = 0, bi = -1; for (let j = 0; j < idx.length; j++) { const v = dist2(idx[j], cen[cen.length - 1]); if (v < dd[j]) dd[j] = v; if (dd[j] > best) { best = dd[j]; bi = idx[j]; } } if (best < 80 || bi < 0) break; cen.push([L0[bi], A0[bi], B0[bi]]); }
+  const near = i => { let b = 0, bv = 1e18; for (let c = 0; c < cen.length; c++) { const v = dist2(i, cen[c]); if (v < bv) { bv = v; b = c; } } return b; };
+  for (let it = 0; it < 8; it++) { const S = cen.map(() => [0, 0, 0, 0]); for (const i of idx) { const t = S[near(i)]; t[0] += L0[i]; t[1] += A0[i]; t[2] += B0[i]; t[3]++; } S.forEach((t, c) => { if (t[3]) cen[c] = [t[0] / t[3], t[1] / t[3], t[2] / t[3]]; }); }
+  const whiteC = c => c[0] > 84 && Math.hypot(c[1], c[2]) < 10;
+  if (photo) for (let a = 0; a < cen.length; a++) for (let b = cen.length - 1; b > a; b--) if (whiteC(cen[a]) === whiteC(cen[b]) && Math.sqrt((cen[a][0] - cen[b][0]) ** 2 + ((cen[a][1] - cen[b][1]) ** 2 + (cen[a][2] - cen[b][2]) ** 2) * 1.4) < 11) cen.splice(b, 1); // two shades that look the same are one
+  const K2 = cen.length, lv = new Uint8Array(n); for (let i = 0; i < n; i++) if (mask[i]) lv[i] = near(i) + 1;
+  const rr = Math.max(2, Math.round(K / (photo ? 100 : 180))), votes = [];
+  for (let c = 1; c <= K2; c++) { const a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = lv[i] === c ? 1 : 0; votes.push(blur(a, rr)); }
+  for (let i = 0; i < n; i++) if (mask[i]) { let b = 0; for (let c = 1; c < K2; c++) if (votes[c][i] > votes[b][i]) b = c; lv[i] = b + 1; }
+  despeckle(lv, K2 + 1, n * (photo ? .005 : .0015));
+  const groups = new Map(); // colours that use the same pencil are one step
+  for (let c = 1; c <= K2; c++) {
+    let r = 0, g = 0, b = 0, m = 0; for (let i = 0; i < n; i++) if (lv[i] === c && mask[i]) { r += R[i]; g += G[i]; b += B[i]; m++; }
+    if (m < n * .004) continue; r /= m; g /= m; b /= m;
+    const q = lab(r, g, b); if (q[0] > (photo ? 74 : 91) && Math.hypot(q[1], q[2]) < 9) continue; // white: leave the paper white
+    const pi = pencilFor(q); if (pi === 0) continue; if (!groups.has(pi)) groups.set(pi, {pi, cols: [], L: 0, m: 0});
+    const gr = groups.get(pi); gr.cols.push([c, r, g, b]); gr.L = (gr.L * gr.m + q[0] * m) / (gr.m + m); gr.m += m;
+  }
+  const rs = Math.max(6, K / 45);
+  return [...groups.values()].sort((a, b) => b.L - a.L).map((gr, k2) => {
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), im = x.createImageData(W, H), dt = im.data, mk = new Uint8Array(n), byC = new Map(gr.cols.map(([c, r, g, b]) => [c, [r, g, b]]));
+    for (let i = 0; i < n; i++) { const col = mask[i] && byC.get(lv[i]); if (!col) continue; mk[i] = 1; dt[i * 4] = col[0]; dt[i * 4 + 1] = col[1]; dt[i * 4 + 2] = col[2]; dt[i * 4 + 3] = 235; }
+    x.putImageData(im, 0, 0); const o = document.createElement('canvas'); o.width = W; o.height = H; const ox = o.getContext('2d'); ox.filter = `blur(${Math.max(.5, K / 1100)}px)`; ox.drawImage(cv, 0, 0);
+    const big = gr.cols.reduce((a, b) => a, gr.cols[0]);
+    return {tone: o, paths: patchOrder(hatch(mk, -.5, rs, K / 70), rs * 2.2, 31 + k2), w: rs * 2.3, hex: colHex(big[1], big[2], big[3]), pencil: pencilName(gr.pi), pencilHex: gr.pi === DG ? '#5a5a5c' : PAL[gr.pi].hex};
+  });
+}
 function wiggle(p) { // how much a line turns for its length: fur and wrinkles turn a lot, real edges are smooth
   const q = p.pts, step = Math.max(4, K / 90); let turn = 0, prev = null, lx = q[0], ly = q[1];
   for (let i = 2; i < q.length; i += 2) { const dx = q[i] - lx, dy = q[i + 1] - ly; if (dx * dx + dy * dy < step * step) continue; const a = Math.atan2(dy, dx); if (prev !== null) { let d = Math.abs(a - prev); if (d > Math.PI) d = 2 * Math.PI - d; turn += d; } prev = a; lx = q[i]; ly = q[i + 1]; }
@@ -1040,22 +1358,44 @@ function bandName(k, nb, alive) {
   if (nb === 2) return alive ? ['Head and top', 'Body and legs'][k] : ['Top half', 'Bottom half'][k];
   return alive ? ['Head and ears', 'Body', 'Legs and feet'][k] : ['Top part', 'Middle part', 'Bottom part'][k];
 }
-function labelSteps() { // name the steps for what is in the photo (once we know if it is an animal)
-  const alive = LIVING.includes(what.kind) || ['bird', 'cat', 'cow', 'dog', 'horse', 'person', 'sheep'].includes(segNow && segNow.kind);
+function labelSteps() { // the name and the instructions of each step, in words a person can follow with the grid
+  const alive = LIVING.includes(what.kind) || ['bird', 'cat', 'cow', 'dog', 'horse', 'person', 'sheep'].includes(segNow && segNow.kind), kidT = mode === 'kid', N = +$('#gridN').value || 4;
+  const cell = (x, y) => String.fromCharCode(65 + Math.min(N - 1, Math.max(0, (x / W * N) | 0))) + (Math.min(N - 1, Math.max(0, (y / H * N) | 0)) + 1);
+  const dirOf = (dx, dy) => { const ax = Math.abs(dx), ay = Math.abs(dy); if (ax < K / 25 && ay < K / 25) return ''; const v = dy > 0 ? 'down' : 'up', h = dx > 0 ? 'right' : 'left'; return ay > ax * 2 ? v : ax > ay * 2 ? `to the ${h}` : `${v} and to the ${h}`; };
+  const thing = alive ? (what.kind === 'person' || (segNow && segNow.kind === 'person') ? 'person' : 'animal') : 'picture';
   for (const e of ev) {
-    if (e.band != null) { const nm = bandName(e.band, e.nb, alive); e.short = nm; e.text = `Draw the outline of the ${nm.toLowerCase()}. Use the box, the middle lines${e.circles ? ' and the circles' : ''} to see where each line starts and ends. Go slowly with smooth lines.`; }
-    if (e.fband === 0) { e.short = alive ? 'Eyes, nose and mouth' : 'Top details'; e.text = alive ? 'Add the face: the eyes, nose and mouth, and the lines inside the ears. Look closely at the photo to place them.' : 'Add the small details at the top. Look closely at the photo to place them.'; }
-    if (e.fband === 1) { e.short = 'Inside lines'; e.text = alive ? 'Add the lines inside the body: where the legs meet the body, the folds and the muscles.' : 'Add the lines inside the shape: folds, edges and patterns.'; }
-    if (e.kind === 'shapes' && e.box) e.text = `Look at the whole ${alive ? (what.kind === 'person' ? 'person' : 'animal') : 'thing'}. Lightly draw a box that it just fits inside. The box is about ${e.ratio} times as ${e.tall ? 'tall as it is wide' : 'wide as it is tall'}.`;
-    if (e.kind === 'shapes' && e.cross) e.text = 'Draw a light line down the middle of the box and one across the middle. They help you place everything.' + (e.circles ? ` Then draw light circles for the biggest round parts${alive ? ', like the chest and the hips' : ''}. Use the middle lines to see where each circle sits.` : '');
+    if (e.role === 'boxcross') { e.short = 'Box and cross'; e.text = 'Draw a light box. Then draw a line down the middle and a line across.'; }
+    else if (e.role === 'box') { e.short = 'Draw a box'; e.text = kidT ? 'Draw a light box. The whole drawing fits inside it.' : `Look at the whole ${thing}. Lightly draw a box that it just fits inside. The box is about ${e.ratio} times as ${e.tall ? 'tall as it is wide' : 'wide as it is tall'}.`; }
+    else if (e.role === 'cross') { e.short = 'Middle lines'; e.text = kidT ? 'Draw a line down the middle and a line across the middle.' : 'Draw a light line down the middle of the box and one across the middle. They help you place everything.'; }
+    else if (e.role === 'circle') { const c = e.shapes[0]; e.short = `Circle ${e.k + 1}`; e.text = `Draw a light circle around square ${cell(c.x, c.y)}${alive ? (e.k === 0 ? ', for the head' : ', for a big round part of the body') : ''}. Use the middle lines to see where it sits.`; }
+    else if (e.role === 'line') {
+      const ps = e.paths, a = ps[0].pts, z = ps[ps.length - 1].pts, x0 = a[0], y0 = a[1], x1 = z[z.length - 2], y1 = z[z.length - 1], c0 = cell(x0, y0), c1 = cell(x1, y1);
+      const ch = Math.hypot(x1 - x0, y1 - y0), st = ps.length === 1 ? ch / (ps[0].len || 1) : .5, closed = ps.length === 1 && ch < K / 30 && ps[0].len > K / 15;
+      const shape = closed ? 'shape' : st > .93 ? 'straight line' : kidT ? 'curvy line' : st > .6 ? 'curved line' : 'wavy line', dir = dirOf(x1 - x0, y1 - y0);
+      const where = e.bg ? 'Background' : e.band != null ? bandName(e.band, e.nb, alive) : e.det === 0 ? (alive ? 'Face' : 'Top details') : 'Inside lines';
+      e.short = closed ? `${where}: a shape in ${c0}` : `${where}: ${c0} to ${c1}`;
+      if (kidT) e.text = closed ? `Draw a little shape in square ${c0}.` : `Draw a ${shape} from ${c0} to ${c1}.` + (ps.length > 1 ? ' Add the small lines next to it.' : '');
+      else e.text = (closed ? `${where}: draw a closed shape starting in square ${c0}.` : `${where}: start in square ${c0} and draw a ${shape}${dir ? ' ' + dir : ''} to square ${c1}.`) + (ps.length > 1 ? ` Then add ${ps.length === 2 ? 'the short line' : `the ${ps.length - 1} short lines`} next to it.` : '') + ' The new line is shown in red.';
+    }
+    else if (e.role === 'eyes') { const one = e.eyes < 2, c0 = cell(e.paths[0].pts[0], e.paths[0].pts[1]), c1 = cell(e.paths[e.paths.length - 1].pts[0], e.paths[e.paths.length - 1].pts[1]); e.short = one ? 'Eye' : 'Eyes';
+      e.text = kidT ? (one ? 'Draw the eye. Put a circle inside it.' : 'Draw two eyes. Put a circle inside each one.') : one ? `Draw the eye in square ${c0}: first its shape, then a circle inside for the coloured part, and a small circle for the pupil. Look at the photo to see where it looks.` : `Draw the eyes in squares ${c0} and ${c1}: first the shape of each eye, the same size and level, then a circle inside for the coloured part and a small circle for the pupil. Look at the photo to see where they look.`; }
+    else if (e.role === 'nose') { const c0 = cell(e.paths[0].pts[0], e.paths[0].pts[1]); e.short = 'Nose'; e.text = kidT ? 'Draw the nose under the eyes.' : `Draw the nose in square ${c0}. Look at its shape in the photo and how far it is below the eyes.`; }
+    else if (e.role === 'mouth') { e.short = 'Mouth'; e.text = kidT ? 'Draw the mouth under the nose.' : 'Draw the mouth: the line under the nose and the line of the mouth. Copy how they bend in the photo.'; }
+    else if (e.role === 'facelines') { e.short = 'Face lines'; e.text = 'Add the small lines of the face, around the eyes and the nose. Keep them light and short.'; }
+    else if (e.role === 'erase') { e.short = 'Rub out the guides'; e.text = kidT ? 'Rub out the box and the middle lines.' : 'Gently rub out the box, the middle lines' + (e.circles ? ' and the circles' : '') + '. Now you can see your clean drawing.'; }
+    else if (e.role === 'colour') { const p = e.pencil.toLowerCase(); e.short = `Colour: ${p}`; e.text = kidT ? `Colour the ${p} parts.` : `Colour the ${p} parts with your ${p} pencil. Match the colour in the photo, and colour gently so the lines still show.`; }
+    else if (e.role === 'eyecol') { const nm = colourOn ? pencilName(pencilFor(lab(...eyesNow[0].col))).toLowerCase() : 'gray'; e.short = e.nose ? 'Eyes and nose' : 'The eyes'; e.text = (kidT ? `Colour the eyes ${nm}. Make the middle black and leave a little white dot.` : `Colour the eyes: the round part ${nm}, the pupil black, and leave a little white dot for the shine, in the same place as in the photo.`) + (e.nose ? ` Colour the nose ${e.nose}.` : ''); }
+    else if (e.role === 'fill') { e.short = 'Fill the dark parts'; e.text = kidT ? 'Colour the dark parts black and gray.' : 'Fill the darkest parts in black and the medium-dark parts in gray. Keep the fills flat and even, and stay inside the lines.'; }
+    else if (e.role === 'shade') { e.short = 'Shading'; e.text = `${e.how} Leave the lightest parts white, shade the middle tones gently, and press harder for the darkest parts.`; }
   }
-  if (steps.length) $('#steps').querySelectorAll('.st').forEach(b => { const st = steps[+b.dataset.n - 1]; if (st) b.childNodes[1].textContent = st.short; });
+  if (steps.length) $('#steps').querySelectorAll('.st').forEach(b => { const st = steps[+b.dataset.n - 1]; if (st && b.childNodes[1]) b.childNodes[1].textContent = st.short; });
   shownStep = -2; dirty = true;
 }
 function build() {
   const d = src.getContext('2d').getImageData(0, 0, W, H).data, n = W * H;
   K = Math.max(W, H);
   const kid = mode === 'kid', DL = (tutBoost ? 8 : Math.max(1, Math.min(10, +$('#detailLvl').value || 5))) * (kid ? .7 : 1); // Detail Level 1-10
+  const cartoon = !tutBoost && picKind === 'cartoon'; // a cartoon or a drawing: follow its own ink lines
   let R = new Float32Array(n), G = new Float32Array(n), B = new Float32Array(n);
   for (let i = 0; i < n; i++) { R[i] = d[i * 4]; G[i] = d[i * 4 + 1]; B[i] = d[i * 4 + 2]; }
   // 1. smooth out textures first (bilateral filter): flat fur and fabric, sharp borders
@@ -1065,12 +1405,18 @@ function build() {
   const exact = segMask(), gc = contrast(g), subj = subjectOf(R, G, B, exact), inS = grow(subj.mask, exact ? K / 70 : K / 30);
   const ca = colourAreas([R, G, B], n), labl = ca.labl; used = ca.colours.filter(i => i !== DG).map(i => PAL[i]);
   const outside = q => { let o = 0, c = 0; for (let i = 0; i < q.pts.length; i += 2) { c++; if (!inS[Math.min(H - 1, q.pts[i + 1] | 0) * W + Math.min(W - 1, q.pts[i] | 0)]) o++; } return o / (c || 1); };
-  const sm = q => q.map(p => ease(p, K / (kid ? 70 : 110)));
+  const sm = q => q.map(p => ease(p, K / (kid ? 55 : 110))); // kids get smoother, simpler shapes
   // main contour: the borders of a few big, flat regions (plus the boldest DoG lines), only the long ones
   const seg = regions(R, G, B, kid ? 5 : 6 + Math.round(DL / 3), (kid ? .006 : .004) * (11 - DL) / 6);
   const mC = borders(seg.lb, seg.cen, gc, kid ? 14 : 10);
   const flow = etf(gc, Math.max(3, Math.round(K / 140)), 3);
-  const mD = fdog(gc, flow, Math.max(1.2, K / 520), Math.max(2.5, K / 220), .07 + .004 * DL, .012); // bold flow lines
+  let mD;
+  if (cartoon) { // the picture's own ink lines: dark, thin, darker than what is around them (not big dark areas)
+    const li = blur(gc, Math.max(3, Math.round(K / 50))), smp = []; for (let i = 0; i < n; i += 5) smp.push(gc[i]);
+    const dk = Math.max(70, pct(Float32Array.from(smp), [.2])[0]); mD = new Uint8Array(n);
+    for (let i = 0; i < n; i++) mD[i] = gc[i] < li[i] - 16 && gc[i] < dk ? 1 : 0;
+    const wide = blur(Float32Array.from(mD), Math.max(2, Math.round(K / 70))); for (let i = 0; i < n; i++) if (wide[i] > .8) mD[i] = 0; // a filled black area is not a line
+  } else mD = fdog(gc, flow, Math.max(1.2, K / 520), Math.max(2.5, K / 220), .07 + .004 * DL, .012); // bold flow lines
   // where a flow line runs, use it (it follows the photo exactly); the region borders only fill the gaps, so there are no doubled lines
   const nearD = grow(mD, Math.max(3, K / 110));
   for (let i = 0; i < n; i++) mC[i] = mD[i] || (mC[i] && !nearD[i]) ? 1 : 0;
@@ -1079,22 +1425,24 @@ function build() {
     const edge = new Uint8Array(n), m2 = 2, inner = grow(Uint8Array.from(exact, v => 1 - v), K / 70);
     for (let y = m2; y < H - m2; y++) for (let x = m2; x < W - m2; x++) { const i = y * W + x; if (exact[i] && (!exact[i - 1] || !exact[i + 1] || !exact[i - W] || !exact[i + W])) edge[i] = 1; }
     thin(edge);
-    sil = joinPaths(joinPaths(trace(edge, K / 200), K / 90), K / 45).map(p => ease(p, K / 90)).filter(p => p.len >= K / 25);
+    sil = joinPaths(joinPaths(joinPaths(trace(edge, K / 200), K / 90), K / 45), K / 30).map(p => ease(p, K / 90)).filter(p => p.len >= K / 60); // the whole edge, small bits too
     for (let i = 0; i < n; i++) if (inner[i] || !exact[i] || !mD[i]) mC[i] = 0; // inside lines only, from the flow lines; the cutout gives the outside
   }
   thin(mC);
   const loop = p => { const q = p.pts, L2 = q.length; return Math.hypot(q[0] - q[L2 - 2], q[1] - q[L2 - 1]) < K / 40 && span(p) < K / 5; };
   const minMain = K * (kid ? .035 : .025) * (11 - DL) / 6, minBg = K * (kid ? .3 : .16) * (11 - DL) / 6;
   const mainAll = sm(joinPaths(joinPaths(trace(mC, K / 200), K / 70), K / 35)), loops = mainAll.filter(p => loop(p) && span(p) >= K / 60 && outside(p) < .5);
-  const main = order([...sil, ...mainAll.filter(p => !loop(p) && (!exact || wiggle(p) < 2.6) && p.len >= minMain * (exact ? 1.5 : 1) && span(p) >= K / 50 && (outside(p) < .5 || (DL >= 9 && p.len >= minBg))).sort((a, b) => b.len - a.len).slice(0, Math.round(exact ? (kid ? 4 : 10) + DL * (kid ? 1.5 : 3) : (kid ? 20 : 30) + DL * (kid ? 4 : 8)))]);
+  const keepMain = p => !loop(p) && (!exact || wiggle(p) < 3) && p.len >= minMain * (exact ? 1.2 : cartoon ? .5 : 1) && span(p) >= K / 50;
+  const main = order([...sil, ...mainAll.filter(p => keepMain(p) && (outside(p) < .5 || (DL >= 9 && p.len >= minBg))).sort((a, b) => b.len - a.len).slice(0, Math.round(exact ? (kid ? 6 : 14) + DL * (kid ? 2 : 4) : cartoon ? (kid ? 16 : 40) + DL * (kid ? 4 : 10) : (kid ? 20 : 30) + DL * (kid ? 4 : 8)))]);
+  const bgLines = cartoon ? mainAll.filter(p => keepMain(p) && p.len >= K / 20 && outside(p) >= .5 && !main.includes(p)).sort((a, b) => b.len - a.len).slice(0, kid ? 6 : Math.round(12 + DL * 2)) : []; // a cartoon's background is part of the picture
   // key features: finer DoG lines, edges of coloured things (like a bandana) and small dark shapes (eyes, nose), inside the subject
   const near = nearMask([...main, ...loops], Math.max(2, Math.round(K / 150)));
-  const mF = fdog(gc, flow, Math.max(.9, K / 800), Math.max(2, K / 300), .05 + .009 * DL, .01); // finer flow lines for the features
-  for (let i = W; i < n - W; i++) { const v = labl[i], x = i % W; if (v >= 1 && v <= 11 && ((x < W - 1 && labl[i + 1] !== v) || labl[i + W] !== v)) mF[i] = 1; }
+  const mF = cartoon ? Uint8Array.from(mD) : fdog(gc, flow, Math.max(.9, K / 800), Math.max(2, K / 300), .05 + .009 * DL, .01); // finer flow lines for the features
+  if (!cartoon) for (let i = W; i < n - W; i++) { const v = labl[i], x = i % W; if (v >= 1 && v <= 11 && ((x < W - 1 && labl[i + 1] !== v) || labl[i + W] !== v)) mF[i] = 1; }
   thin(mF);
   for (let i = 0; i < n; i++) if (near[i] || (!inS[i] && DL < 10) || (exact && !exact[i])) mF[i] = 0;
   const minF = K * (kid ? .05 : .028) * (11 - DL) / 6;
-  const feats = sm(joinPaths(trace(mF, K / 300), K / 160)).filter(p => p.len >= minF * (exact ? 1.3 : 1) && span(p) >= K / 70 && (!exact || wiggle(p) < 3)).sort((a, b) => b.len - a.len).slice(0, Math.round(exact ? (kid ? 5 : 8) + DL * (kid ? 2 : 5) : (kid ? 8 : 16) + DL * (kid ? 5 : 12)));
+  const feats = sm(joinPaths(trace(mF, K / 300), K / 160)).filter(p => p.len >= minF * (exact ? 1.3 : cartoon ? .6 : 1) && span(p) >= K / 70 && (!exact || wiggle(p) < 3)).sort((a, b) => b.len - a.len).slice(0, Math.round(exact ? (kid ? 5 : 8) + DL * (kid ? 2 : 5) : (kid ? 8 : 16) + DL * (kid ? 5 : 12)));
   const local = blur(gc, Math.max(4, Math.round(K / 35))), dm = new Uint8Array(n), seen = new Uint8Array(n), bm = new Uint8Array(n);
   for (let i = 0; i < n; i++) dm[i] = inS[i] && local[i] - gc[i] > (exact ? 20 : 26) ? 1 : 0;
   for (let s0 = 0; s0 < n; s0++) {
@@ -1121,20 +1469,44 @@ function build() {
     }
     face = sm(trace(thin(fb), K / 120)).filter(p => span(p) >= K / 90).sort((a, b) => b.len - a.len).slice(0, 10);
   }
-  const features = order([...face, ...spots, ...loops.slice(0, Math.round(4 + DL * 2)), ...feats]);
+  let features = order([...(cartoon ? face : []), ...spots.slice(0, cartoon ? 99 : kid ? 0 : Math.round(2 + DL / 2)), ...loops.slice(0, cartoon ? Math.round(4 + DL * 2) : kid ? 0 : Math.round(2 + DL / 2)), ...feats]); // a photo: the shadows between wrinkles are coloured in, not drawn round as little blobs
+  // the eyes: found on their own so they are never lost in dark fur
+  const alive = ['bird', 'cat', 'cow', 'dog', 'horse', 'person', 'sheep'].includes(segNow && segNow.kind) || LIVING.includes(what.kind);
+  const taps = !tutBoost && lastImg && eyeTaps.get(lastImg);
+  eyesNow = taps ? eyesAt(gc, d, taps) : alive || cartoon ? findEyes(d, gc, exact || inS, cartoon) : [];
+  const eyeCv = eyesNow.length ? drawEyes(eyesNow, gc, d, colourOn) : null; // drawn like a person would draw them, not copied from the photo
+  const mid = q => { let sx = 0, sy = 0, c = 0; for (let i = 0; i < q.pts.length; i += 2) { sx += q.pts[i]; sy += q.pts[i + 1]; c++; } return [sx / c, sy / c]; };
+  const inEye = q => { const [sx, sy] = mid(q); return eyesNow.some(e => ((sx - e.x) / (e.ax + 2)) ** 2 + ((sy - e.y) / (e.ay + 2)) ** 2 < 1); };
+  if (eyesNow.length) features = features.filter(q => !inEye(q));
+  const eyeLines = eyesNow.flatMap(e => e.lines);
+  // the nose, the mouth and the little face lines: always part of the lesson when we know where the face is
+  const fp = faceParts(gc, d, eyesNow, exact || inS, nearMask(main, Math.max(3, Math.round(K / 110)))), fpAll = [...(fp.nose ? [fp.nose] : []), ...fp.mouth, ...fp.lines];
+  for (const q of fpAll) q.wk = 1.15;
+  if (fp.nose && eyeCv) { const x = eyeCv.getContext('2d'), c = fp.noseFill, L = .299 * c[0] + .587 * c[1] + .114 * c[2], P = fp.nose.pts; x.fillStyle = colourOn ? colHex(...c) : colHex(L, L, L); x.beginPath(); x.moveTo(P[0], P[1]); for (let i = 2; i < P.length; i += 2) x.lineTo(P[i], P[i + 1]); x.closePath(); x.fill(); } // the nose gets its colour with the eyes
+  if (fpAll.length) { const nearF = nearMask(fpAll, Math.max(3, Math.round(K / 120))), nb = fp.nose && {x: fp.nose.pts.reduce((t, v, i) => i % 2 ? t : t + v, 0) / (fp.nose.pts.length / 2), y: fp.nose.pts.reduce((t, v, i) => i % 2 ? t + v : t, 0) / (fp.nose.pts.length / 2)};
+    features = features.filter(q => { let c = 0, k = 0; for (let i = 0; i < q.pts.length; i += 2) { k++; if (nearF[Math.min(H - 1, q.pts[i + 1] | 0) * W + Math.min(W - 1, q.pts[i] | 0)]) c++; } if (c > k * .5) return false; if (nb) { const [sx, sy] = mid(q); if (Math.hypot(sx - nb.x, sy - nb.y) < span(fp.nose) * .7) return false; } return true; }); }
+  // colour: the lines take a dark shade of the colour beside them; the fills are the photo's own colours
+  const lineCol = q => { const P = q.pts, o = Math.max(2, K / 150); let r = 0, g = 0, b = 0, c = 0;
+    for (let i = 2; i < P.length - 2; i += 6) { let nx = -(P[i + 3] - P[i - 1]), ny = P[i + 2] - P[i - 2]; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; let bj = -1, bl = 1e9;
+      for (const sg of [-1, 1]) { const x = Math.round(P[i] + nx * o * sg), y = Math.round(P[i + 1] + ny * o * sg); if (x < 0 || y < 0 || x >= W || y >= H) continue; const j = y * W + x, lu = .299 * R[j] + .587 * G[j] + .114 * B[j]; if (lu < bl) { bl = lu; bj = j; } }
+      if (bj >= 0) { r += R[bj]; g += G[bj]; b += B[bj]; c++; } }
+    if (!c) return null; r /= c; g /= c; b /= c; if (Math.max(r, g, b) - Math.min(r, g, b) < 28) return null; // gray: a normal pencil line
+    const lu = .299 * r + .587 * g + .114 * b, f = Math.min(1, 62 / (lu || 1)); return colHex(Math.round(r * f / 8) * 8, Math.round(g * f / 8) * 8, Math.round(b * f / 8) * 8); };
+  let fillMask = exact; if (!fillMask) { if (cartoon) fillMask = new Uint8Array(n).fill(1); else { const b2 = blur(Float32Array.from(subj.mask), Math.max(2, Math.round(K / 90))); fillMask = new Uint8Array(n); for (let i = 0; i < n; i++) fillMask[i] = b2[i] > .5 ? 1 : 0; } }
+  const cols = colourOn ? colourFills(R, G, B, fillMask, cartoon ? 10 : kid ? 4 : Math.min(9, 4 + Math.round(DL / 2)), !cartoon) : null;
+  if (cols) { used = []; for (const c of cols) if (!used.some(u => u.name === c.pencil)) used.push({name: c.pencil, hex: c.pencilHex}); }
   guides = kid ? [] : subj.shapes;
   // 4. clean shading and 5. the painted photo
   const SS = tutBoost ? 'flat' : $('#shadeStyle').value, SH = SHADE_STYLE[SS] || SHADE_STYLE.tone3;
-  const shade = SS === 'flat' ? flatFills(gc, exact || inS) : SS === 'tone3' ? posterTone(gc, flow) : SS === 'blend' ? mergeLayers(shadeTone(gc, [[.12, .42, .2], [.42, .7, .3], [.7, 1, .38]])) : mergeLayers(styleTone(gc, [.12, .42, .7], SS));
-  const paint = homePaint(labl, shade.tone, flow);
+  const shade = SS === 'flat' ? flatFills(gc, exact || (cartoon ? inS : subj.mask)) : SS === 'tone3' ? posterTone(gc, flow) : SS === 'blend' ? mergeLayers(shadeTone(gc, [[.12, .42, .2], [.42, .7, .3], [.7, 1, .38]])) : mergeLayers(styleTone(gc, [.12, .42, .7], SS));
 
-  // the lesson, like an artist teaches it: a box, middle lines and circles, the outline part by part, the details, then rub out the guides and fill the dark parts
+  // the lesson: one clear piece per step, like copying a drawing stroke by stroke on a grid
   ev = []; chStart = []; total = 0; CH = []; eraseIdx = -1; shapesIdx = -1; fadeIdx = -1; shapeEvs = [];
   const PENCIL = {name: 'Pencil', col: '#ffd23f', tip: '#555'};
   const LIGHT = {name: 'Pencil, pressing very lightly', col: '#ffd23f', tip: '#9aa0aa'};
-  const add = o => { o.start = total; o.dur = (o.draw || 0) + (o.kind === 'title' ? TITLE : GAP); total += o.dur; o.idx = ev.length; ev.push(o); };
-  const part = name => { CH.push(name); chStart.push(total); add({kind: 'title', ch: CH.length - 1}); };
-  const lenOf = ps => ps.reduce((t, q) => t + q.len, 0), dur = (len, k, lo, hi) => Math.min(hi, Math.max(lo, len / (K * k)));
+  const add = o => { o.start = total; o.dur = (o.draw || 0) + GAP; total += o.dur; o.idx = ev.length; ev.push(o); };
+  const part = name => { CH.push(name); chStart.push(total); };
+  const lenOf = ps => ps.reduce((t, q) => t + q.len, 0), drawT = len => Math.min(4, Math.max(1.2, len / (K * .35)));
   // the box around everything we will draw
   const xs = [], ys = []; for (const q of [...main, ...features]) for (let i = 0; i < q.pts.length; i += 2) { xs.push(q.pts[i]); ys.push(q.pts[i + 1]); }
   let bx0 = W * .1, bx1 = W * .9, by0 = H * .1, by1 = H * .9;
@@ -1148,32 +1520,46 @@ function build() {
   guides = [boxS, line(cxm, by0, cxm, by1), line(bx0, cym, bx1, cym), ...circles];
   const tall = bh >= bw, ratio = Math.round((tall ? bh / bw : bw / bh) * 2) / 2;
   part('Guides');
-  add({kind: 'shapes', ch: CH.length - 1, shapes: [boxS], box: true, ratio, tall, draw: 3, tool: LIGHT, short: 'Draw a box', text: ''}); shapeEvs.push(ev.length - 1);
-  add({kind: 'shapes', ch: CH.length - 1, shapes: guides.slice(1), cross: true, circles: circles.length > 0, draw: 2.5 + circles.length * 1.4, tool: LIGHT, short: circles.length ? 'Middle lines and circles' : 'Middle lines', text: ''}); shapeEvs.push(ev.length - 1);
-  // the outline, one part at a time from the top
-  const nb = kid ? 2 : 3, bands = Array.from({length: nb}, () => []);
-  for (const q of main) for (const piece of splitBands(q, by0, by1, nb)) bands[piece.k].push(piece);
+  if (kid) { add({kind: 'shapes', ch: CH.length - 1, shapes: guides.slice(0, 3), role: 'boxcross', draw: 3, tool: LIGHT, short: '', text: ''}); shapeEvs.push(ev.length - 1); }
+  else { add({kind: 'shapes', ch: CH.length - 1, shapes: [boxS], role: 'box', ratio, tall, draw: 2.5, tool: LIGHT, short: '', text: ''}); shapeEvs.push(ev.length - 1);
+  add({kind: 'shapes', ch: CH.length - 1, shapes: guides.slice(1, 3), role: 'cross', draw: 2, tool: LIGHT, short: '', text: ''}); shapeEvs.push(ev.length - 1); }
+  circles.forEach((c, k) => { add({kind: 'shapes', ch: CH.length - 1, shapes: [c], role: 'circle', k, draw: 1.6, tool: LIGHT, short: '', text: ''}); shapeEvs.push(ev.length - 1); });
+  // the outline, top to bottom, one piece at a time; every long line that gives the subject its shape belongs here
+  const shapeLines = features.filter(q => q.len >= K / (kid ? 9 : 12) && wiggle(q) < 3.2);
+  features = features.filter(q => !shapeLines.includes(q));
+  const outl = [...main, ...shapeLines], nb = kid ? 2 : 3, bands = Array.from({length: nb}, () => []);
+  if (colourOn) for (const q of [...outl, ...features, ...bgLines]) q.col = lineCol(q);
+  for (const q of outl) for (const piece of splitBands(q, by0, by1, nb)) bands[piece.k].push({...piece, col: q.col});
+  const nOut = kid ? 5 : Math.round(10 + DL * 1.4), Lout = lenOf(outl) || 1;
   part('Outline');
-  bands.forEach((ps, k) => { if (!ps.length) return; const ps2 = order(ps); add({kind: 'path', ch: CH.length - 1, set: 'major', paths: ps2, len: lenOf(ps2), draw: dur(lenOf(ps2), .4, 3, 12), tool: PENCIL, band: k, nb, circles: circles.length > 0, short: '', text: ''}); });
-  // the details: the face (top third) first, then the lines inside
+  bands.forEach((ps, k) => { if (!ps.length) return; for (const g of strokeSteps(ps, Math.max(1, Math.round(nOut * lenOf(ps) / Lout)))) add({kind: 'path', ch: CH.length - 1, set: 'major', paths: g, len: lenOf(g), draw: drawT(lenOf(g)), tool: PENCIL, role: 'line', band: k, nb, short: '', text: ''}); });
+  if (bgLines.length) { part('Background'); for (const g of strokeSteps(order(bgLines), kid ? 1 : 3).slice(0, kid ? 1 : 3)) add({kind: 'path', ch: CH.length - 1, set: 'major', paths: g, len: lenOf(g), draw: drawT(lenOf(g)), tool: PENCIL, role: 'line', bg: true, short: '', text: ''}); }
+  // the details: the eyes first, then the face, then the lines inside
   const top = [], rest = [];
   for (const q of features) { let sy = 0; for (let i = 1; i < q.pts.length; i += 2) sy += q.pts[i]; ((sy / (q.pts.length / 2)) < by0 + bh / 3 ? top : rest).push(q); }
   if (segNow) rest.splice(0, rest.length, ...rest.filter(q => wiggle(q) < 2.2).sort((a, b) => b.len - a.len).slice(0, Math.round(6 + DL * 1.5))); // the body: only a few long, smooth lines
-  if (top.length || rest.length) part('Details');
-  if (top.length) { const ps = order(top); add({kind: 'path', ch: CH.length - 1, set: 'detail', paths: ps, len: lenOf(ps), draw: dur(lenOf(ps), .5, 3, 10), tool: PENCIL, fband: 0, short: '', text: ''}); }
-  if (rest.length) { const ps = order(rest); add({kind: 'path', ch: CH.length - 1, set: 'detail', paths: ps, len: lenOf(ps), draw: dur(lenOf(ps), .5, 3, 10), tool: PENCIL, fband: 1, short: '', text: ''}); }
-  // finish: rub out the guides, then the dark parts
+  if (kid) { top.splice(6); rest.splice(0); } // kids: just the face
+  if (eyeLines.length || fpAll.length || top.length || rest.length) part('Details');
+  if (eyeLines.length) add({kind: 'path', ch: CH.length - 1, set: 'detail', paths: eyeLines, len: lenOf(eyeLines), draw: 2.5, tool: PENCIL, role: 'eyes', eyes: eyesNow.length, short: '', text: ''});
+  if (fp.nose) add({kind: 'path', ch: CH.length - 1, set: 'detail', paths: [fp.nose], len: fp.nose.len, draw: 1.5, tool: PENCIL, role: 'nose', short: '', text: ''});
+  const mouth = kid ? fp.mouth.slice(0, 2) : fp.mouth; if (mouth.length) add({kind: 'path', ch: CH.length - 1, set: 'detail', paths: order(mouth), len: lenOf(mouth), draw: 2, tool: PENCIL, role: 'mouth', short: '', text: ''});
+  if (fp.lines.length && !kid) add({kind: 'path', ch: CH.length - 1, set: 'detail', paths: order(fp.lines), len: lenOf(fp.lines), draw: 2, tool: PENCIL, role: 'facelines', short: '', text: ''});
+  if (top.length) for (const g of strokeSteps(order(top), kid ? 1 : Math.round(2 + DL * .4))) add({kind: 'path', ch: CH.length - 1, set: 'detail', paths: g, len: lenOf(g), draw: drawT(lenOf(g)), tool: PENCIL, role: 'line', det: 0, short: '', text: ''});
+  if (rest.length) for (const g of strokeSteps(order(rest), kid ? 1 : Math.round(2 + DL * .5))) add({kind: 'path', ch: CH.length - 1, set: 'detail', paths: g, len: lenOf(g), draw: drawT(lenOf(g)), tool: PENCIL, role: 'line', det: 1, short: '', text: ''});
+  // finish: rub out the guides, then colour (or shade) one colour at a time, and the eyes last
   part('Finish');
-  add({kind: 'erase', ch: CH.length - 1, draw: 2.2, tool: {name: 'Eraser', eraser: true, col: '#ff8fb8', tip: '#ff8fb8'}, short: 'Rub out the guides', text: 'Gently rub out the box, the middle lines' + (circles.length ? ' and the circles' : '') + '. Now you can see your clean drawing.'});
+  add({kind: 'erase', ch: CH.length - 1, draw: 2, tool: {name: 'Eraser', eraser: true, col: '#ff8fb8', tip: '#ff8fb8'}, role: 'erase', circles: circles.length, short: '', text: ''});
   eraseIdx = ev.length - 1;
-  if (SS === 'flat') add({kind: 'path', ch: CH.length - 1, set: 'shade', paths: shade.paths, tone: shade.tone, red: shade.red, w: shade.w, len: lenOf(shade.paths), draw: 5, tool: {name: 'Black pen and gray pencil', col: '#3a3a40', tip: '#1d1d21'}, short: 'Fill the dark parts',
-    text: 'Fill the darkest parts in black and the medium-dark parts in gray. Keep the fills flat and even, and stay inside the lines.'});
-  else add({kind: 'path', ch: CH.length - 1, set: 'shade', paths: shade.paths, tone: shade.tone, red: shade.red, w: shade.w, len: lenOf(shade.paths), draw: 6, tool: {...PENCIL, name: SH.tool}, short: 'Shading',
-    text: `${SH.how} Leave the lightest parts white, shade the middle tones gently, and press harder for the darkest parts.`});
-  if (colourOn) {
+  const rsE = Math.max(3, K / 110), eyeMask = new Uint8Array(W * H), noseBox = fp.nose ? (() => { const P = fp.nose.pts; let a = 1e9, b = -1e9, c = 1e9, e = -1e9; for (let i = 0; i < P.length; i += 2) { a = Math.min(a, P[i]); b = Math.max(b, P[i]); c = Math.min(c, P[i + 1]); e = Math.max(e, P[i + 1]); } return {x: (a + b) / 2, y: (c + e) / 2, ax: (b - a) / 2 + 3, ay: (e - c) / 2 + 3}; })() : null; for (const e of [...eyesNow, ...(noseBox ? [noseBox] : [])]) for (let y = Math.max(0, e.y - e.ay | 0); y <= Math.min(H - 1, e.y + e.ay); y++) for (let x = Math.max(0, e.x - e.ax | 0); x <= Math.min(W - 1, e.x + e.ax); x++) eyeMask[y * W + x] = 1;
+  const eyeStep = () => { if (!eyeCv) return; const ps = hatch(eyeMask, -.5, rsE, 1); add({kind: 'path', ch: CH.length - 1, set: 'paint', paths: ps, tone: eyeCv, w: rsE * 2.3, len: lenOf(ps), draw: 2, tool: {name: 'Colouring pencils', col: colHex(...eyesNow[0].col), tip: colHex(...eyesNow[0].col)}, role: 'eyecol', nose: fp.nose ? (colourOn ? pencilName(pencilFor(lab(...fp.noseFill))).toLowerCase() : 'dark gray') : null, swatch: colourOn ? colHex(...eyesNow[0].col) : null, short: '', text: ''}); };
+  if (cols && cols.length) {
     part('Colour');
-    add({kind: 'path', ch: CH.length - 1, set: 'paint', paths: paint.paths, tone: paint.tone, w: paint.w, len: lenOf(paint.paths), draw: 7, tool: {name: 'Colouring pencils', col: used[0] ? used[0].hex : '#e85d75', tip: used[0] ? used[0].hex : '#e85d75'}, short: 'Colour it in', swatch: used[0] && used[0].hex,
-      text: `Get your colouring pencils${used.length ? ': ' + used.map(c => c.name.toLowerCase()).join(', ') : ''}. Colour each part with the pencil that matches the photo best, gently, so the lines still show.`});
+    for (const c of cols.slice(0, kid ? 3 : 9)) add({kind: 'path', ch: CH.length - 1, set: 'paint', paths: c.paths, tone: c.tone, w: c.w, len: lenOf(c.paths), draw: 3, tool: {name: `${c.pencil} pencil`, col: c.pencilHex, tip: c.pencilHex}, role: 'colour', pencil: c.pencil, swatch: c.hex, short: '', text: ''});
+    eyeStep();
+  } else {
+    if (SS === 'flat') add({kind: 'path', ch: CH.length - 1, set: 'shade', paths: shade.paths, tone: shade.tone, red: shade.red, w: shade.w, len: lenOf(shade.paths), draw: 4, tool: {name: 'Black pen and gray pencil', col: '#3a3a40', tip: '#1d1d21'}, role: 'fill', short: '', text: ''});
+    else add({kind: 'path', ch: CH.length - 1, set: 'shade', paths: shade.paths, tone: shade.tone, red: shade.red, w: shade.w, len: lenOf(shade.paths), draw: 5, tool: {...PENCIL, name: SH.tool}, role: 'shade', how: SH.how, short: '', text: ''});
+    eyeStep();
   }
   chStart.push(total);
   steps = ev.filter(e => e.kind !== 'title');
@@ -1226,15 +1612,16 @@ function inkPath(c, q, upto, w, seed) { // one pencil stroke: starts and ends th
 }
 function drawInk(c, e, p, hl) { // outlines and features as real pencil strokes
   const s = K / 720, base = STY[e.set][0] * s * thick * (mode === 'kid' ? 1.25 : 1), target = p * e.len;
-  c.save(); c.fillStyle = inkPat(c, hl ? '#ff4f5e' : STY[e.set][1]); c.beginPath();
+  c.save(); let cur = null;
   let acc = 0, tip = null, k = 0;
   for (const q of e.paths) {
     if (acc >= target) break;
-    const wk = Math.max(.7, Math.min(1.2, .75 + q.len / (K * .5))); // long lines a little bolder
+    const col = hl ? '#ff4f5e' : q.col || STY[e.set][1]; if (col !== cur) { if (cur) c.fill('nonzero'); c.fillStyle = inkPat(c, col); c.beginPath(); cur = col; } // each line in its own colour
+    const wk = q.wk || Math.max(.7, Math.min(1.2, .75 + q.len / (K * .5))); // long lines a little bolder
     tip = inkPath(c, q, Math.min(q.len, target - acc), base * wk, k++ * 1.7);
     acc += q.len;
   }
-  c.fill('nonzero'); c.restore();
+  if (cur) c.fill('nonzero'); c.restore();
   return tip;
 }
 function drawPaths(c, e, p, hl) {
@@ -1317,7 +1704,7 @@ function render() {
   const sw = st.swatch ? `<i style="background:${st.swatch}"></i>` : '';
   cap.innerHTML = end ? 'All done! Compare your drawing with the photo.'
     : turn ? `Your turn! Draw step ${st.n} on your paper, then press Next.`
-    : T === 0 && !playing ? 'Press Play to start step 1'
+    : T === 0 && !playing ? 'Press Next to draw step 1'
     : showTitle ? '' : `${sw}Step ${st.n}: ${st.short}`;
 
   // controls
@@ -1550,19 +1937,20 @@ function load(img, sample) {
   setPlaying(false);
   const gen = ++loadGen, wait = cut.cache.has(img) ? 0 : 1;
   if (wait) $('#busyTxt').textContent = 'Finding the subject\u2026';
-  within(cutout(img), sample ? 12000 : 15000).then(sg => {
+  const kindNow = pictureKind(img);
+  within(kindNow === 'cartoon' ? Promise.resolve(null) : cutout(img), sample ? 12000 : 15000).then(sg => {
     if (gen !== loadGen) return; // a newer picture is on its way
-    segNow = sg; $('#busyTxt').textContent = 'Getting your drawing lesson ready\u2026';
+    segNow = sg; picKind = kindNow; $('#busyTxt').textContent = 'Getting your drawing lesson ready\u2026';
     return new Promise(r => setTimeout(r, 30));
   }).then(() => {
     if (gen !== loadGen) return;
     const fw = img.naturalWidth || img.width, fh = img.naturalHeight || img.height, b = segNow && segNow.box;
     const zoom = b && (b.x1 - b.x0) * (b.y1 - b.y0) < .7, cr = zoom ? b : {x0: 0, y0: 0, x1: 1, y1: 1}; // a small subject: zoom in on it, like drawing it big on the page
     if (segNow) segNow.crop = cr;
-    const sx = cr.x0 * fw, sy = cr.y0 * fh, iw = (cr.x1 - cr.x0) * fw, ih = (cr.y1 - cr.y0) * fh, s = Math.max(Math.min(1, 720 / Math.max(iw, ih)), Math.min(2, 600 / Math.max(iw, ih))); // small pictures are made bigger (up to 2x) so the details show
+    const sx = cr.x0 * fw, sy = cr.y0 * fh, iw = (cr.x1 - cr.x0) * fw, ih = (cr.y1 - cr.y0) * fh, s = Math.max(Math.min(1, 720 / Math.max(iw, ih)), Math.min(3, 640 / Math.max(iw, ih))); // small pictures are made bigger (up to 2x) so the details show
     W = Math.max(16, Math.round(iw * s)); H = Math.max(16, Math.round(ih * s));
     src = document.createElement('canvas'); src.width = W; src.height = H;
-    const x = src.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.drawImage(img, sx, sy, iw, ih, 0, 0, W, H);
+    const x = src.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.imageSmoothingQuality = 'high'; x.drawImage(img, sx, sy, iw, ih, 0, 0, W, H);
     for (const c of [cv, lineCv, colCv, shCv, toneCv]) { c.width = W; c.height = H; }
     pip.width = W; pip.height = H; pip.getContext('2d').drawImage(src, 0, 0);
     cacheUpto = 0; shownStep = -2;
@@ -1701,6 +2089,8 @@ function paintGrid() {
   const g = document.querySelector('.grid'), p = 100 / +$('#gridN').value;
   g.style.backgroundImage = 'linear-gradient(to right, rgba(43,76,255,.55) 1px, transparent 1px), linear-gradient(to bottom, rgba(43,76,255,.55) 1px, transparent 1px)';
   g.style.backgroundSize = `${p}% ${p}%`;
+  const N = +$('#gridN').value; let h = ''; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) h += `<i style="left:${c * p}%;top:${r * p}%">${String.fromCharCode(65 + c)}${r + 1}</i>`;
+  g.innerHTML = h; // square names, so a step can say where a line goes
 }
 function togglePip() {
   const on = stage.classList.toggle('showpip');
@@ -1713,7 +2103,21 @@ async function fullscreen() {
 }
 $('#file').addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
 $('#play').onclick = () => setPlaying(!playing);
-stage.addEventListener('click', e => { if (e.target.closest('.pip')) return; if (turn) next(); else setPlaying(!playing); });
+stage.addEventListener('click', e => { if (e.target.closest('.pip') || e.target.closest('.eyePick')) return; next(); });
+let eyePts = [];
+const eyeDraw = () => { const c = $('#eyeCv'), x = c.getContext('2d'); x.drawImage(src, 0, 0); x.lineWidth = Math.max(2, K / 200); x.strokeStyle = '#ff2d55'; for (const [u, v] of eyePts) { x.beginPath(); x.arc(u * W, v * H, Math.max(5, K / 50), 0, Math.PI * 2); x.stroke(); } };
+$('#eyeBtn').onclick = () => { if (!src || stage.classList.contains('working')) return; const c = $('#eyeCv'); c.width = W; c.height = H; eyePts = []; eyeDraw(); $('#eyeMsg').textContent = 'Tap the middle of one eye'; $('#eyeOne').hidden = true; $('#eyePick').hidden = false; };
+$('#eyeCancel').onclick = () => { $('#eyePick').hidden = true; };
+$('#eyeAuto').onclick = () => { $('#eyePick').hidden = true; if (lastImg) { eyeTaps.delete(lastImg); load(lastImg, lastSample); } };
+$('#eyeCv').onclick = e => {
+  const r = e.currentTarget.getBoundingClientRect(), s = Math.min(r.width / W, r.height / H), ox = r.left + (r.width - W * s) / 2, oy = r.top + (r.height - H * s) / 2, u = (e.clientX - ox) / s / W, v = (e.clientY - oy) / s / H;
+  if (u < 0 || v < 0 || u > 1 || v > 1) return;
+  eyePts.push([u, v]); eyeDraw();
+  if (eyePts.length < 2) { $('#eyeMsg').textContent = 'Now tap the middle of the other eye'; $('#eyeOne').hidden = false; return; }
+  setTimeout(useTaps, 250);
+};
+const useTaps = () => { $('#eyePick').hidden = true; eyeTaps.set(lastImg, eyePts.slice(0, 2)); tut.lessons = {}; load(lastImg, lastSample); };
+$('#eyeOne').onclick = useTaps;
 $('#txtBtn').onclick = () => { const off = stage.classList.toggle('notext'), b = $('#txtBtn'); b.classList.toggle('on', off); b.setAttribute('aria-pressed', off); b.querySelector('span').textContent = off ? 'Show text' : 'Hide text'; };
 $('#bigBtn').onclick = () => { const off = stage.classList.toggle('nobig'), b = $('#bigBtn'); b.classList.toggle('on', off); b.setAttribute('aria-pressed', off); b.querySelector('span').textContent = off ? 'Show play button' : 'Hide play button'; };
 $('#penBtn').onclick = () => { showPen = !showPen; const b = $('#penBtn'); b.classList.toggle('on', !showPen); b.setAttribute('aria-pressed', !showPen); b.querySelector('span').textContent = showPen ? 'Hide pencil' : 'Show pencil'; shownStep = -2; dirty = true; };
@@ -1727,7 +2131,12 @@ $('#detailLvl').onchange = () => { tut.lessons = {}; if (lastImg) load(lastImg, 
 $('#thickLvl').oninput = e => { thick = .4 + .15 * e.target.value; $('#thickOut').textContent = (Math.round(thick * 10) / 10) + '\u00d7'; rebake(); };
 $('#colBtn').onclick = () => { colourOn = !colourOn; const b = $('#colBtn'); b.classList.toggle('on', colourOn); b.setAttribute('aria-pressed', colourOn); b.querySelector('span').textContent = colourOn ? 'Remove colour step' : 'Add colour step'; if (lastImg) load(lastImg, lastSample); };
 $('#shadeStyle').onchange = () => { tut.lessons = {}; if (lastImg) load(lastImg, lastSample); };
+function modeDefaults(m) { // kid mode: less detail, thicker lines; artist mode: more detail
+  const d = $('#detailLvl'), t = $('#thickLvl'); d.value = m === 'kid' ? 3 : 5; t.value = m === 'kid' ? 7 : 4;
+  $('#detailOut').textContent = d.value; thick = .4 + .15 * t.value; $('#thickOut').textContent = (Math.round(thick * 10) / 10) + '\u00d7';
+}
 function setMode(m) {
+  if (m !== mode) modeDefaults(m);
   mode = m;
   for (const [id, on] of [['#kidBtn', m === 'kid'], ['#artBtn', m === 'artist']]) { const b = $(id); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
   if (lastImg) load(lastImg, lastSample);
@@ -1736,7 +2145,7 @@ $('#kidBtn').onclick = () => setMode('kid');
 $('#artBtn').onclick = () => setMode('artist');
 $('#speed').onchange = e => { speed = +e.target.value; };
 $('#gridBtn').onclick = toggleGrid;
-$('#gridN').onchange = () => { paintGrid(); if (!document.body.classList.contains('showgrid')) toggleGrid(); };
+$('#gridN').onchange = () => { paintGrid(); if (!document.body.classList.contains('showgrid')) toggleGrid(); labelSteps(); };
 $('#pipBtn').onclick = togglePip;
 $('#fsBtn').onclick = fullscreen;
 $('#steps').addEventListener('click', e => { const b = e.target.closest('.st'); if (b) playStep(steps[+b.dataset.n - 1]); });
@@ -1757,7 +2166,7 @@ $('#pasteBtn').addEventListener('click', async () => {
 addEventListener('keydown', e => {
   if (e.target.closest('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
-  if (k === ' ') { e.preventDefault(); if (turn) next(); else setPlaying(!playing); }
+  if (k === ' ') { e.preventDefault(); next(); }
   else if (k === 'arrowright' || k === 'n') { e.preventDefault(); next(); }
   else if (k === 'arrowleft' || k === 'b') { e.preventDefault(); back(); }
   else if (k === 'r') again();
@@ -1804,10 +2213,10 @@ function lessonFor(m) { // build a lesson for the tutorial without touching the 
   W = Math.round(img.naturalWidth * s); H = Math.round(img.naturalHeight * s);
   src = mkC(W, H); const x = src.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.drawImage(img, 0, 0, W, H);
   if (tut.cut) tut.cut.crop = {x0: 0, y0: 0, x1: 1, y1: 1};
-  mode = m; const kindWas = what.kind, segWas = segNow; what.kind = 'dog'; segNow = tut.cut || null;
+  mode = m; const kindWas = what.kind, segWas = segNow, picWas = picKind, eyesWas = eyesNow; picKind = 'photo'; what.kind = 'dog'; segNow = tut.cut || null;
   tutBoost = true;
   try { build(); return {ev: steps.slice(), W, H, K, guides: guides.slice(), kid: m === 'kid'}; }
-  finally { tutBoost = false; what.kind = kindWas; segNow = segWas; ({W, H, K, src, ev, steps, total, chStart, guides, eraseIdx, used, CH, mode, shapesIdx, fadeIdx} = keep); }
+  finally { tutBoost = false; what.kind = kindWas; segNow = segWas; picKind = picWas; eyesNow = eyesWas; ({W, H, K, src, ev, steps, total, chStart, guides, eraseIdx, used, CH, mode, shapesIdx, fadeIdx} = keep); }
 }
 const anim = {};
 async function startAnim(m) {
@@ -1824,7 +2233,7 @@ async function startAnim(m) {
     smask: null, stmp: null, toneL: mkC(L.W, L.H), lines: mkC(PW * S, PH * S), cols: mkC(PW * S, PH * S), guide: mkC(PW * S, PH * S), gA: 1, pats: {}});
   tut.playing = true; tut.last = performance.now(); requestAnimationFrame(tick);
 }
-const durOf = (e, K) => e.kind === 'shapes' ? Math.min(8, 1.5 + 1.4 * e.shapes.length) : e.set === 'major' || e.set === 'detail' ? Math.min(10, Math.max(3, e.len / (K * 1.2))) : e.set === 'paint' ? 4.5 : e.kind === 'guide' ? 1.4 : e.kind === 'erase' ? 2 : e.set === 'color' ? 2.6 : e.set === 'shade' ? 3 : e.set === 'hatch' ? 2.3 : e.set === 'detail' ? Math.min(5, Math.max(1.5, e.len / (K * 1.4))) : Math.min(2.8, Math.max(1, e.len / (K * 1.1)));
+const durOf = (e, K) => e.kind === 'shapes' ? Math.min(8, 1.5 + 1.4 * e.shapes.length) : e.set === 'major' || e.set === 'detail' ? Math.min(6, Math.max(1.2, e.len / (K * .8))) : e.set === 'paint' ? 4.5 : e.kind === 'guide' ? 1.4 : e.kind === 'erase' ? 2 : e.set === 'color' ? 2.6 : e.set === 'shade' ? 3 : e.set === 'hatch' ? 2.3 : e.set === 'detail' ? Math.min(5, Math.max(1.5, e.len / (K * 1.4))) : Math.min(2.8, Math.max(1, e.len / (K * 1.1)));
 function layerCtx(cv) { const c = cv.getContext('2d'), a = anim; c.setTransform(a.S * a.ls, 0, 0, a.S * a.ls, a.S * a.ox, a.S * a.oy); c.lineCap = c.lineJoin = 'round'; return c; }
 function pat(c, hex) { // grainy pencil colour, the grain the same size whatever the scale
   const a = anim; if (!a.pats[hex]) a.pats[hex] = grain(hex);
@@ -1943,6 +2352,7 @@ addEventListener('keydown', e => { if (!tut.open) return; e.stopImmediatePropaga
 try { if (!localStorage.getItem('sketchTutSeen')) { localStorage.setItem('sketchTutSeen', '1'); setTimeout(openTut, 400); } } catch (err) {}
 
 paintGrid();
+modeDefaults(mode); if (!document.body.classList.contains('showgrid')) toggleGrid();
 load(sample(), true);
 requestAnimationFrame(loop);
 }
