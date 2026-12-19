@@ -148,7 +148,7 @@ aside{display:flex;flex-direction:column;gap:12px}
       <div class="big hide"><svg viewBox="0 0 24 24" fill="#fff"><path d="M6 4l14 8-14 8z"/></svg></div>
       <div class="busy"><span id="busyTxt">Getting your drawing lesson ready&#x2026;</span></div>
     </div>
-    <div class="track hide" id="track"><input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="Lesson position"></div>
+    <div class="track" id="track"><input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="Lesson position"></div>
     <div class="bar">
       <button id="play" class="hide" aria-label="Play"><svg id="playIco" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l14 8-14 8z"/></svg><span>Play</span></button>
       <span class="time hide" id="time">0:00 / 0:00</span>
@@ -1048,15 +1048,19 @@ function pictureKind(img) { // a cartoon or drawing (black ink lines, flat colou
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, sc = 200 / Math.max(iw, ih), w = Math.max(8, Math.round(iw * sc)), h = Math.max(8, Math.round(ih * sc));
   const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, w, h);
   const d = x.getImageData(0, 0, w, h).data, g = new Float32Array(w * h); for (let i = 0; i < w * h; i++) g[i] = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2];
-  let flat = 0, ink = 0, tot = 0;
-  for (let y = 3; y < h - 3; y++) for (let x2 = 3; x2 < w - 3; x2++) {
+  const gr = new Float32Array(w * h); for (let y = 1; y < h - 1; y++) for (let x2 = 1; x2 < w - 1; x2++) { const i = y * w + x2; gr[i] = Math.max(Math.abs(g[i + 1] - g[i - 1]), Math.abs(g[i + w] - g[i - w])); }
+  let flat = 0, ink = 0, clean = 0, tot = 0; // clean: an ink line with smooth colour on both sides (a cartoon); stripes in fur or on wings have texture around them (a photo)
+  for (let y = 4; y < h - 4; y++) for (let x2 = 4; x2 < w - 4; x2++) {
     const i = y * w + x2, o = i * 4; tot++;
     const dx = Math.abs(d[o] - d[o + 4]) + Math.abs(d[o + 1] - d[o + 5]) + Math.abs(d[o + 2] - d[o + 6]), dy = Math.abs(d[o] - d[o + w * 4]) + Math.abs(d[o + 1] - d[o + w * 4 + 1]) + Math.abs(d[o + 2] - d[o + w * 4 + 2]);
     if (dx < 18 && dy < 18) flat++;
-    if (g[i] < 80) for (const r of [2, 3]) if ((g[i - r] > g[i] + 50 && g[i + r] > g[i] + 50) || (g[i - r * w] > g[i] + 50 && g[i + r * w] > g[i] + 50)) { ink++; break; }
+    if (g[i] < 80) for (const r of [2, 3]) {
+      if (g[i - r] > g[i] + 50 && g[i + r] > g[i] + 50) { ink++; if (gr[i - r - 1] < 16 && gr[i + r + 1] < 16) clean++; break; }
+      if (g[i - r * w] > g[i] + 50 && g[i + r * w] > g[i] + 50) { ink++; if (gr[i - (r + 1) * w] < 16 && gr[i + (r + 1) * w] < 16) clean++; break; }
+    }
   }
-  flat /= tot || 1; ink /= tot || 1;
-  const k = ink > .025 || (flat > .7 && ink > .012) ? 'cartoon' : 'photo';
+  flat /= tot || 1; ink /= tot || 1; clean /= tot || 1;
+  const k = (ink > .025 || (flat > .7 && ink > .012)) && (clean > .005 || flat > .6) ? 'cartoon' : 'photo';
   picKinds.set(img, k); return k;
 }
 function cutPath(p, a, b) { // the part of a line between two distances along it
@@ -1134,7 +1138,7 @@ function eyeShape(e) { // the eye's own outline: walk out from the middle in eve
       for (let t = 1; t < R0; t += .5) { const x = Math.round(e.x - .5 + ca * t), y = Math.round(e.y - .5 + sa * t); if (inn.has(y * W + x)) r = t; }
       pts.push(e.x + ca * (r + 1.2), e.y + sa * (r + 1.2)); }
     const sm2 = pts.map((v, i) => i % 2 ? v : v); let len = 0; for (let i = 2; i < pts.length; i += 2) len += Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1]);
-    const {comp, ...rest} = e; return {...rest, line: {pts: sm2, len, col: '#202024'}};
+    const {comp, ...rest} = e; return {...rest, cm: comp, line: {pts: sm2, len, col: '#202024'}};
   }
 }
 function eyesAt(gc, d, taps) { // the person showed us where the eyes are: take the eye spot around each tap, straight from the photo
@@ -1160,53 +1164,156 @@ function eyesAt(gc, d, taps) { // the person showed us where the eyes are: take 
   }
   return eyes.map(eyeShape);
 }
-function drawEyes(eyes, gc, d, colour) { // the eyes are drawn with the pencil like a person would: the eye shape, the coloured part, the pupil and the shine, all where the photo has them
+function drawEyes(eyes, gc, d, colour) { // each eye drawn from its own shapes in the photo: the eye opening, the bands of colour inside it, the pupil and the shine, traced and smoothed into clean pencil shapes in flat colours (never the photo's pixels)
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-  const P = (pts) => { let len = 0; for (let i = 2; i < pts.length; i += 2) len += Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1]); return {pts, len}; };
-  const ring = (cx, cy, rx, ry, clip) => { const pts = []; for (let k = 0; k <= 32; k++) { const a = k / 32 * Math.PI * 2 - Math.PI / 2; let X = cx + Math.cos(a) * rx, Y = cy + Math.sin(a) * ry; if (clip) Y = clip(X, Y); pts.push(X, Y); } return pts; };
-  const lum = (r, g, b) => .299 * r + .587 * g + .114 * b, grey = v => colHex(v, v, v), cartoon = picKind === 'cartoon', two = eyes.length === 2;
-  const sRi = two ? (Math.max(eyes[0].rx, eyes[0].ry) + Math.max(eyes[1].rx, eyes[1].ry)) / 2 : 0, sRx = two ? Math.min(eyes[0].rx, eyes[1].rx) : 0, sRy = two ? Math.min(eyes[0].ry, eyes[1].ry) : 0; // two eyes are the same size
+  const P = pts => { let len = 0; for (let i = 2; i < pts.length; i += 2) len += Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1]); return {pts, len, col: '#202024'}; };
+  const cartoon = picKind === 'cartoon', lum = (r, g, b) => .299 * r + .587 * g + .114 * b;
+  const smp = (X, Y, ch) => { X = Math.max(0, Math.min(W - 1.001, X)); Y = Math.max(0, Math.min(H - 1.001, Y)); const x0 = X | 0, y0 = Y | 0, fx = X - x0, fy = Y - y0, i = (y0 * W + x0) * 4 + ch; return d[i] * (1 - fx) * (1 - fy) + d[i + 4] * fx * (1 - fy) + d[i + W * 4] * (1 - fx) * fy + d[i + W * 4 + 4] * fx * fy; };
   for (const e of eyes) {
-    const own = cartoon && e.t === 1, ex2 = two ? sRx : e.rx, ey2 = two ? sRy : e.ry;
-    const ri = Math.max(2.5, e.t === 2 ? (two ? sRi : Math.max(e.rx, e.ry)) * .92 : own ? Math.min(e.rx, e.ry * 1.2) : Math.min((ey2 + 1) * 1.05, (ex2 + 1) * .7)), dark = own && lum(...e.col) < 60;
-    // the shine: the brightest little spot inside the eye in the photo
-    let hx = -1, hy = -1, hv = 0, sum = 0, cnt = 0;
-    for (let y = Math.max(0, e.y - e.ry | 0); y <= Math.min(H - 1, e.y + e.ry); y++) for (let X = Math.max(0, e.x - e.rx | 0); X <= Math.min(W - 1, e.x + e.rx); X++) { if (((X - e.x) / (e.rx + .5)) ** 2 + ((y - e.y) / (e.ry + .5)) ** 2 > 1) continue; const v = gc[y * W + X]; sum += v; cnt++; if (v > hv) { hv = v; hx = X; hy = y; } }
-    const mean = cnt ? sum / cnt : 0, shine = hv > 140 && hv - mean > 40;
-    let hr = ri * .22; if (shine) { let m = 0; for (let y = Math.max(0, hy - ri | 0); y <= Math.min(H - 1, hy + ri); y++) for (let X = Math.max(0, hx - ri | 0); X <= Math.min(W - 1, hx + ri); X++) if (gc[y * W + X] > hv - 30 && Math.hypot(X - hx, y - hy) < ri * .6) m++; hr = Math.max(ri * .14, Math.min(ri * .32, Math.sqrt(m / Math.PI))); }
-    else { hx = e.x - ri * .3; hy = e.y - ri * .35; }
-    // the pupil: the darkest part of the coloured eye
-    let px = e.x, py = e.y, pv = 1e9; for (let y = Math.max(0, e.y - ri * .5 | 0); y <= Math.min(H - 1, e.y + ri * .5); y++) for (let X = Math.max(0, e.x - ri * .5 | 0); X <= Math.min(W - 1, e.x + ri * .5); X++) { const i = y * W + X, v = gc[i] + (i > W ? gc[i - 1] + gc[i + 1] + gc[i - W] + gc[i + W] : 0); if (v < pv) { pv = v; px = X; py = y; } }
-    const pr = ri * (e.t === 2 ? .42 : .5);
-    let lines, ax, ay, lid;
-    if (!own) { // an eye in a photo: an almond shape with the round coloured part inside it
-      if (e.t === 2) { ax = ri * 1.6; ay = Math.max(ey2, ri * .8) * 1.06; } else { ax = ex2 + 1.5; ay = ey2 + 1.5; }
-      lid = (X, Y) => { const u = Math.max(0, 1 - ((X - e.x) / ax) ** 2), h = ay * Math.pow(u, .75); return Math.max(e.y - h * .98, Math.min(e.y + h * .9, Y)); };
-      const al = []; for (let k = 0; k <= 16; k++) { const X = e.x - ax + 2 * ax * k / 16; al.push(X, e.y - ay * Math.pow(Math.max(0, 1 - ((X - e.x) / ax) ** 2), .75)); }
-      for (let k = 15; k >= 0; k--) { const X = e.x - ax + 2 * ax * k / 16; al.push(X, e.y + ay * .92 * Math.pow(Math.max(0, 1 - ((X - e.x) / ax) ** 2), .75)); }
-      lines = [P(al), P(ring(e.x, e.y, ri, ri, lid)), P(ring(px, py, pr, pr, lid))];
-    } else { // a cartoon eye: its own shape from the picture; if it has white in it, the dark pupil inside
-      ax = e.rx + 1.5; ay = e.ry + 1.5; lid = null;
-      let wc = 0, all = 0, dx = 0, dy = 0, dc = 0; const R2 = Math.max(e.rx, e.ry) * 1.6;
-      for (let y = Math.max(0, e.y - R2 | 0); y <= Math.min(H - 1, e.y + R2); y++) for (let X = Math.max(0, e.x - R2 | 0); X <= Math.min(W - 1, e.x + R2); X++) { const r2 = ((X - e.x) / (e.rx + 1)) ** 2 + ((y - e.y) / (e.ry + 1)) ** 2; if (r2 > 1.6) continue; const v = gc[y * W + X]; if (r2 < 1) { all++; if (v > 200) wc++; } if (r2 < .5 && v < 70) { dx += X; dy += y; dc++; } }
-      e.white = all && wc / all > .12 && dc > 6;
-      if (e.white) { px = dx / dc; py = dy / dc; e.pr = Math.max(2, Math.min(Math.min(e.rx, e.ry) * .8, Math.sqrt(dc / Math.PI) * 1.1)); }
-      lines = [e.line, ...(e.white ? [P(ring(px, py, e.pr, e.pr))] : dark ? [] : [P(ring(px, py, pr, pr))])];
-      if (e.white) { let sx = 0, sy = 0, c = 0; for (let y = Math.max(0, py - e.pr | 0); y <= Math.min(H - 1, py + e.pr); y++) for (let X = Math.max(0, px - e.pr | 0); X <= Math.min(W - 1, px + e.pr); X++) if (Math.hypot(X - px, y - py) < e.pr * .95 && gc[y * W + X] > 200) { sx += X; sy += y; c++; }
-        if (c) { hx = sx / c; hy = sy / c; hr = Math.max(1.5, Math.min(e.pr * .45, Math.sqrt(c / Math.PI))); } else { hx = px - e.pr * .35; hy = py - e.pr * .35; hr = e.pr * .3; } } // the shine sits in the pupil
+    const R = Math.max(e.rx, e.ry, e.human ? e.human.hw * 1.25 : 0) * 1.6 + 3, s = Math.max(2, Math.min(8, Math.round(60 / R))), N = Math.ceil(2 * R * s), n = N * N, gx = e.x - R, gy = e.y - R;
+    // the eye opening, from the eye spot found in the photo, with its holes (pupil, shine) filled
+    const px0 = Math.max(0, Math.floor(gx) - 1), py0 = Math.max(0, Math.floor(gy) - 1), px1 = Math.min(W - 1, Math.ceil(gx + 2 * R) + 1), py1 = Math.min(H - 1, Math.ceil(gy + 2 * R) + 1), pw = px1 - px0 + 1, ph = py1 - py0 + 1;
+    const M = new Uint8Array(pw * ph); for (const i of e.cm || []) { const X = i % W - px0, Y = ((i / W) | 0) - py0; if (X >= 0 && Y >= 0 && X < pw && Y < ph) M[Y * pw + X] = 1; }
+    if (!(e.cm && e.cm.length)) for (let Y = 0; Y < ph; Y++) for (let X = 0; X < pw; X++) if (((X + px0 + .5 - e.x) / (e.rx + .5)) ** 2 + ((Y + py0 + .5 - e.y) / (e.ry + .5)) ** 2 < 1) M[Y * pw + X] = 1;
+    { const out = new Uint8Array(pw * ph), st = []; for (let X = 0; X < pw; X++) st.push(X, (ph - 1) * pw + X); for (let Y = 0; Y < ph; Y++) st.push(Y * pw, Y * pw + pw - 1);
+      while (st.length) { const i = st.pop(); if (out[i] || M[i]) continue; out[i] = 1; const X = i % pw; if (X > 0) st.push(i - 1); if (X < pw - 1) st.push(i + 1); if (i >= pw) st.push(i - pw); if (i < pw * (ph - 1)) st.push(i + pw); }
+      for (let i = 0; i < pw * ph; i++) if (!out[i]) M[i] = 1; }
+    const mAt = (X, Y) => { X -= px0 + .5; Y -= py0 + .5; if (X < 0 || Y < 0 || X >= pw - 1 || Y >= ph - 1) return 0; const x0 = X | 0, y0 = Y | 0, fx = X - x0, fy = Y - y0, i = y0 * pw + x0; return M[i] * (1 - fx) * (1 - fy) + M[i + 1] * fx * (1 - fy) + M[i + pw] * (1 - fx) * fy + M[i + pw + 1] * fx * fy; };
+    let O = new Float32Array(n); for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) O[v * N + u] = mAt(gx + (u + .5) / s, gy + (v + .5) / s);
+    O = blurWH(O, N, N, Math.max(1, Math.round(s * .6)));
+    const thr = cartoon ? .5 : .4, inO = new Uint8Array(n); let area = 0; for (let i = 0; i < n; i++) if (O[i] > thr) { inO[i] = 1; area++; }
+    if (area < 9) { e.lines = []; e.ax = e.rx + 2; e.ay = e.ry + 2; continue; }
+    const trace = mk => { // the outside edge of a shape, walked pixel by pixel, then smoothed into a pencil line
+      let st = -1; for (let i = 0; i < n; i++) if (mk[i]) { st = i; break; } if (st < 0) return P([]);
+      const D = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]], ins = (u, v) => u >= 0 && v >= 0 && u < N && v < N && mk[v * N + u];
+      let u = st % N, v = (st / N) | 0, b = 4; const su = u, sv = v, pts = [[u, v]];
+      for (let step = 0; step < 4 * n; step++) { let moved = false; for (let k = 1; k <= 8; k++) { const id = (b + k) % 8, nu = u + D[id][0], nv = v + D[id][1]; if (ins(nu, nv)) { const pv = (b + k - 1) % 8, qu = u + D[pv][0], qv = v + D[pv][1]; u = nu; v = nv; b = D.findIndex(([dx, dy]) => u + dx === qu && v + dy === qv); if (b < 0) b = (id + 4) % 8; moved = true; break; } } if (!moved || (u === su && v === sv)) break; pts.push([u, v]); }
+      const m = pts.length, w = Math.max(1, Math.round(s * .7)); let q = pts.map(p => [p[0] + .5, p[1] + .5]);
+      for (let pass = 0; pass < 2 && m > 4; pass++) q = q.map((p, k) => { let a = 0, c = 0, z = 0; for (let j = -w; j <= w; j++) { const r = q[(k + j + m) % m]; a += r[0]; c += r[1]; z++; } return [a / z, c / z]; });
+      const out = [], every = Math.max(1, Math.round(s / 2)); for (let k = 0; k < m; k += every) out.push(gx + q[k][0] / s, gy + q[k][1] / s); if (m > 1) out.push(out[0], out[1]); return P(out); };
+    // the colours inside it: a few flat bands (dark rim, iris, pupil, shine), like a person mixing a few pencils
+    const Lb = new Float32Array(n), Ab = new Float32Array(n), Bb = new Float32Array(n), Rg = new Float32Array(n), Gg = new Float32Array(n), Bg = new Float32Array(n), ids = [];
+    for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) { const i = v * N + u; if (!inO[i]) continue; let X = gx + (u + .5) / s - .5, Y = gy + (v + .5) / s - .5; if (cartoon) { X = Math.round(X); Y = Math.round(Y); } const r = smp(X, Y, 0), g = smp(X, Y, 1), b = smp(X, Y, 2), q = lab(r, g, b); Rg[i] = r; Gg[i] = g; Bg[i] = b; Lb[i] = q[0]; Ab[i] = q[1]; Bb[i] = q[2]; ids.push(i); }
+    const hull = p => { const q = []; for (let i = 0; i < p.pts.length - 2; i += 2) q.push([p.pts[i], p.pts[i + 1]]); if (q.length < 4) return p; q.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo3 = [], up = [];
+      for (const r of q) { while (lo3.length >= 2 && cr(lo3[lo3.length - 2], lo3[lo3.length - 1], r) <= 0) lo3.pop(); lo3.push(r); } for (let k = q.length - 1; k >= 0; k--) { const r = q[k]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], r) <= 0) up.pop(); up.push(r); }
+      const h = [...lo3.slice(0, -1), ...up.slice(0, -1)], out = []; for (let k = 0; k < h.length; k++) { const a = h[k], b = h[(k + 1) % h.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.ceil(L / .7)); for (let j = 0; j < m; j++) out.push(a[0] + (b[0] - a[0]) * j / m, a[1] + (b[1] - a[1]) * j / m); }
+      let sm = []; const M2 = out.length / 2; for (let k = 0; k < M2; k++) { let a = 0, b = 0; for (let j = -2; j <= 2; j++) { const z = ((k + j) % M2 + M2) % M2; a += out[z * 2]; b += out[z * 2 + 1]; } sm.push(a / 5, b / 5); } sm.push(sm[0], sm[1]); return P(sm); }; // an eye opening is never dented
+    if (!cartoon && e.t !== 2) { // a dark eye: keep only what is clearly darker than the fur just around it
+      const ring = []; for (let v = 0; v < N; v += 2) for (let u = 0; u < N; u += 2) { const i = v * N + u; if (!inO[i] && O[i] > .02) ring.push(lum(smp(gx + (u + .5) / s - .5, gy + (v + .5) / s - .5, 0), smp(gx + (u + .5) / s - .5, gy + (v + .5) / s - .5, 1), smp(gx + (u + .5) / s - .5, gy + (v + .5) / s - .5, 2))); }
+      const Lin = ids.map(i => lum(Rg[i], Gg[i], Bg[i])).sort((a, b) => a - b), lo2 = Lin[Math.floor(Lin.length * .05)]; ring.sort((a, b) => a - b); const sur = ring.length > 8 ? ring[Math.floor(ring.length / 2)] : 255, th = lo2 + (sur - lo2) * .62;
+      if (sur - lo2 > 30) { const dk = new Uint8Array(n); for (const i of ids) if (lum(Rg[i], Gg[i], Bg[i]) < th) dk[i] = 1; let bi = -1, bd = 1e9; for (const i of ids) if (dk[i]) { const dd = Math.hypot(i % N - N / 2, ((i / N) | 0) - N / 2); if (dd < bd) { bd = dd; bi = i; } }
+        if (bi >= 0) { const keep = new Uint8Array(n), st = [bi]; keep[bi] = 1; let cnt = 0; while (st.length) { const i = st.pop(); cnt++; const u = i % N; for (const k of [u > 0 ? i - 1 : -1, u < N - 1 ? i + 1 : -1, i - N, i + N]) if (k >= 0 && k < n && dk[k] && !keep[k]) { keep[k] = 1; st.push(k); } }
+          if (cnt > area * .25) { const sm3 = blurWH(Float32Array.from(keep), N, N, Math.max(1, Math.round(s * .5))); let na = 0; for (let i = 0; i < n; i++) { inO[i] = sm3[i] > .45 ? 1 : 0; O[i] = sm3[i]; na += inO[i]; } area = na; const had = new Uint8Array(n); for (const i of ids) had[i] = 1; for (let k = ids.length - 1; k >= 0; k--) if (!inO[ids[k]]) ids.splice(k, 1);
+            for (let i = 0; i < n; i++) if (inO[i] && !had[i]) { const X = gx + (i % N + .5) / s - .5, Y = gy + (((i / N) | 0) + .5) / s - .5; Rg[i] = smp(X, Y, 0); Gg[i] = smp(X, Y, 1); Bg[i] = smp(X, Y, 2); ids.push(i); } } } }
     }
-    lines.forEach(q => q.col = '#202024');
-    e.lines = lines; e.ax = ax * 1.2 + 2; e.ay = ay * 1.25 + 2;
-    // the colouring of this eye, done with pencils: flat colours, not a copy of the photo
-    const [r, g, b] = e.col, L = lum(r, g, b), f = e.t === 2 ? Math.min(1.25, 150 / Math.max(60, L)) : own ? 1 : Math.min(1.6, 85 / Math.max(30, L));
-    const iris = colour ? colHex(r * f, g * f, b * f) : grey(Math.min(200, L * f)), pupil = '#151518', rim = colour ? '#2a2628' : '#2a2a2a';
-    x.save();
-    if (!own) { x.fillStyle = rim; x.beginPath(); const al = lines[0].pts; x.moveTo(al[0], al[1]); for (let i = 2; i < al.length; i += 2) x.lineTo(al[i], al[i + 1]); x.closePath(); x.fill(); x.clip(); }
-    else { x.beginPath(); const al = lines[0].pts; x.moveTo(al[0], al[1]); for (let i = 2; i < al.length; i += 2) x.lineTo(al[i], al[i + 1]); x.closePath(); x.fillStyle = e.white ? '#ffffff' : dark ? '#1d1b1c' : iris; x.fill(); x.clip(); if (e.white) { x.fillStyle = '#1d1b1c'; x.beginPath(); x.arc(px, py, e.pr, 0, Math.PI * 2); x.fill(); } }
-    if (!own) { x.fillStyle = iris; x.beginPath(); x.arc(e.x, e.y, ri, 0, Math.PI * 2); x.fill(); x.strokeStyle = colour ? colHex(r * .55, g * .55, b * .55) : '#555'; x.lineWidth = Math.max(1, ri * .16); x.stroke(); }
-    if (!dark && !e.white) { x.fillStyle = pupil; x.beginPath(); x.arc(px, py, pr, 0, Math.PI * 2); x.fill(); }
-    x.fillStyle = '#ffffff'; x.beginPath(); x.arc(hx, hy, hr, 0, Math.PI * 2); x.fill();
-    x.restore();
+    if (!cartoon && e.t !== 2 && !e.human && ids.length > 40) { // a dark animal eye with dark lids around it: keep the darker eyeball, drop the lighter lid wing beside or under it
+      const Ls = ids.map(i => lum(Rg[i], Gg[i], Bg[i])), hs = new Float32Array(64); for (const v of Ls) hs[Math.min(63, v / 4 | 0)]++;
+      let tot = 0, sum = 0; for (let k = 0; k < 64; k++) { tot += hs[k]; sum += k * hs[k]; } let wB = 0, sB = 0, bt = 0, bv = -1; for (let k = 0; k < 63; k++) { wB += hs[k]; sB += k * hs[k]; const wF = tot - wB; if (!wB || !wF) continue; const mB = sB / wB, mF = (sum - sB) / wF, bc = wB * wF * (mB - mF) ** 2; if (bc > bv) { bv = bc; bt = k; } }
+      const th2 = (bt + 1) * 4, dk = new Uint8Array(n); ids.forEach((i, k) => { if (Ls[k] < th2) dk[i] = 1; });
+      const dm = blurWH(Float32Array.from(dk), N, N, Math.max(1, Math.round(s * .8))); let cxm = 0, cym = 0; for (const i of ids) { cxm += i % N; cym += (i / N) | 0; } cxm /= ids.length; cym /= ids.length;
+      let bi = -1, bd = 1e9; for (const i of ids) if (dm[i] > .5) { const dd = Math.hypot(i % N - cxm, ((i / N) | 0) - cym); if (dd < bd) { bd = dd; bi = i; } }
+      if (bi >= 0) { const keep = new Uint8Array(n), st = [bi]; keep[bi] = 1; let cnt = 0, ku0 = N, ku1 = 0, au0 = N, au1 = 0; while (st.length) { const i = st.pop(); cnt++; const u = i % N; if (u < ku0) ku0 = u; if (u > ku1) ku1 = u; for (const k of [u > 0 ? i - 1 : -1, u < N - 1 ? i + 1 : -1, i - N, i + N]) if (k >= 0 && k < n && inO[k] && dm[k] > .5 && !keep[k]) { keep[k] = 1; st.push(k); } }
+        for (const i of ids) { const u = i % N; if (u < au0) au0 = u; if (u > au1) au1 = u; }
+        const mLo = Ls.filter(v => v < th2), mHi = Ls.filter(v => v >= th2), gap = mLo.length && mHi.length ? mHi.reduce((a, b) => a + b, 0) / mHi.length - mLo.reduce((a, b) => a + b, 0) / mLo.length : 0;
+        const mate = eyes.find(o => o !== e), wide = mate ? Math.max(e.rx, e.ry) / Math.max(1, Math.hypot(mate.x - e.x, mate.y - e.y)) : 0; // the spot is too big for an eye that far from the other one: it took in the lid
+        if (wide > .22 && gap > 28 && cnt > area * .4 && cnt < area * .85 && (ku1 - ku0 + 1) < (au1 - au0 + 1) * .85) { const sm3 = blurWH(Float32Array.from(keep), N, N, Math.max(1, Math.round(s * .5)));
+          for (let k = ids.length - 1; k >= 0; k--) { const i = ids[k]; if (sm3[i] <= .45) { inO[i] = 0; ids.splice(k, 1); } } for (let i = 0; i < n; i++) O[i] = inO[i] ? Math.max(O[i], sm3[i]) : Math.min(O[i], sm3[i]); area = ids.length; } }
+    }
+    if (!cartoon) { // a photo's eye: measured in the photo, then drawn as clean shapes: the opening, a round iris with its own colours from the middle to the edge, the pupil and the shine
+      { // the opening as a clean almond, fitted to the eye in the photo (for a person, sized from the distance between the eyes, so the white of the eye is in it)
+        let ox, oy, ang, sL, sR, up, dn, pu = .5, pd = .5;
+        if (e.human) { ox = (e.human.x - gx) * s; oy = (e.human.y - gy) * s; ang = e.human.ang; const a = e.human.hw * s; sL = -a; sR = a; up = a * .42; dn = a * .3; pu = .45; pd = .55; }
+        else { let mx = 0, my = 0; for (const i of ids) { mx += i % N + .5; my += ((i / N) | 0) + .5; } mx /= ids.length; my /= ids.length; let a = 0, b = 0, c2 = 0; for (const i of ids) { const dx = i % N + .5 - mx, dy = ((i / N) | 0) + .5 - my; a += dx * dx; b += dy * dy; c2 += dx * dy; }
+          const th = .5 * Math.atan2(2 * c2, a - b); ang = Math.abs(th) > 1.1 ? 0 : Math.max(-.6, Math.min(.6, th)); // a tall spot: keep the eye level
+          const ca = Math.cos(ang), sa = Math.sin(ang), Sx = [], Tx = []; for (const i of ids) { const dx = i % N + .5 - mx, dy = ((i / N) | 0) + .5 - my; Sx.push(dx * ca + dy * sa); Tx.push(-dx * sa + dy * ca); }
+          const ss = [...Sx].sort((p, q) => p - q), pc = f => ss[Math.min(ss.length - 1, Math.floor(f * ss.length))]; sL = pc(.01) - .5; sR = pc(.99) + .5; ox = mx; oy = my;
+          const tu = [], td = []; Tx.forEach((v, k) => { if (v < 0) tu.push([-v, Sx[k]]); else td.push([v, Sx[k]]); }); tu.sort((p, q) => q[0] - p[0]); td.sort((p, q) => q[0] - p[0]);
+          up = (tu.length ? tu[Math.floor(tu.length * .03)][0] : 1) + .5; dn = (td.length ? td[Math.floor(td.length * .03)][0] : 1) + .5;
+          const pk = arr => { const top = arr.slice(0, Math.max(1, Math.floor(arr.length * .08))); return Math.max(.3, Math.min(.7, (top.reduce((v, q) => v + q[1], 0) / top.length - sL) / (sR - sL))); }; pu = pk(tu); pd = pk(td); }
+        const ca = Math.cos(ang), sa = Math.sin(ang), bump = (u, p) => { const v = u < p ? u / p * .5 : .5 + (u - p) / (1 - p) * .5; return Math.pow(Math.max(0, 4 * v * (1 - v)), .8); }, poly = [];
+        for (let k = 0; k <= 24; k++) { const u = k / 24, S2 = sL + (sR - sL) * u, T2 = -up * bump(u, pu); poly.push([ox + S2 * ca - T2 * sa, oy + S2 * sa + T2 * ca]); }
+        for (let k = 23; k >= 1; k--) { const u = k / 24, S2 = sL + (sR - sL) * u, T2 = dn * bump(u, pd); poly.push([ox + S2 * ca - T2 * sa, oy + S2 * sa + T2 * ca]); }
+        const pc2 = document.createElement('canvas'); pc2.width = N; pc2.height = N; const px2 = pc2.getContext('2d'); px2.fillStyle = '#fff'; px2.beginPath(); poly.forEach(([u, v], k) => px2[k ? 'lineTo' : 'moveTo'](u, v)); px2.closePath(); px2.fill();
+        const al = px2.getImageData(0, 0, N, N).data; ids.length = 0; area = 0;
+        for (let i = 0; i < n; i++) { O[i] = al[i * 4 + 3] / 255; inO[i] = O[i] > .5 ? 1 : 0; if (inO[i]) { area++; ids.push(i); const X = gx + (i % N + .5) / s - .5, Y = gy + (((i / N) | 0) + .5) / s - .5; Rg[i] = smp(X, Y, 0); Gg[i] = smp(X, Y, 1); Bg[i] = smp(X, Y, 2); } }
+        e.poly = poly; if (area < 9) { e.lines = []; e.ax = e.rx + 2; e.ay = e.ry + 2; continue; }
+      }
+      let cx = 0, cy = 0, ux0 = N, ux1 = 0, uy0 = N, uy1 = 0; for (const i of ids) { const u = i % N, v = (i / N) | 0; cx += u + .5; cy += v + .5; if (u < ux0) ux0 = u; if (u > ux1) ux1 = u; if (v < uy0) uy0 = v; if (v > uy1) uy1 = v; } cx /= ids.length; cy /= ids.length;
+      const hw = (ux1 - ux0 + 1) / 2, hh = (uy1 - uy0 + 1) / 2, Lu = new Float32Array(n); for (const i of ids) Lu[i] = lum(Rg[i], Gg[i], Bg[i]);
+      const Ls = ids.map(i => Lu[i]).sort((a, b) => a - b), qt = f => Ls[Math.min(Ls.length - 1, Math.floor(f * Ls.length))], lo = qt(.04), med = qt(.5);
+      const blobs = (test, near) => { const sn = new Uint8Array(n), out = []; for (const s0 of ids) { if (sn[s0] || !test(s0)) continue; const st = [s0], cp = [s0]; sn[s0] = 1; while (st.length) { const i = st.pop(), u = i % N; for (const k of [u > 0 ? i - 1 : -1, u < N - 1 ? i + 1 : -1, i - N, i + N]) if (k >= 0 && k < n && inO[k] && !sn[k] && test(k)) { sn[k] = 1; st.push(k); cp.push(k); } } out.push(cp); } return out; };
+      const ell = cp => { let mx = 0, my = 0; for (const i of cp) { mx += i % N + .5; my += ((i / N) | 0) + .5; } mx /= cp.length; my /= cp.length; let a = 0, b = 0, c2 = 0; for (const i of cp) { const dx = i % N + .5 - mx, dy = ((i / N) | 0) + .5 - my; a += dx * dx; b += dy * dy; c2 += dx * dy; } a /= cp.length; b /= cp.length; c2 /= cp.length; const tr2 = (a + b) / 2, df = Math.sqrt(((a - b) / 2) ** 2 + c2 * c2); return {x: mx, y: my, rx: 2 * Math.sqrt(tr2 + df) + .5, ry: 2 * Math.sqrt(Math.max(0, tr2 - df)) + .5, ang: .5 * Math.atan2(2 * c2, a - b), cp}; };
+      // the shine: the brightest little spots; the pupil: the dark round spot in the middle
+      const thS = Math.max(150, med + 45, qt(.985) - 30), shines = med < 235 ? blobs(i => Lu[i] > thS).filter(cp => cp.length >= Math.max(2, s * s * .4) && cp.length < ids.length * .18).sort((a, b) => b.length - a.length).slice(0, 2).map(ell) : [];
+      const thP = lo + (med - lo) * .42, pupC = med - lo > 18 ? blobs(i => Lu[i] < thP && Math.hypot(i % N + .5 - cx, ((i / N) | 0) + .5 - cy) < hw * .8).filter(cp => cp.length >= s * s * 1.5 && cp.length < ids.length * .55).map(ell).sort((a, b) => b.cp.length / (1 + Math.hypot(b.x - cx, b.y - cy) / (hw * .3)) - a.cp.length / (1 + Math.hypot(a.x - cx, a.y - cy) / (hw * .3)))[0] : null;
+      let hx2 = cx, hy2 = cy; if (e.human) { let a = 0, b = 0, c3 = 0; for (const i of ids) if (Lu[i] < med * .8) { a += i % N + .5; b += ((i / N) | 0) + .5; c3++; } if (c3 > 4) { hx2 = a / c3; hy2 = b / c3; } }
+      const ri = e.human ? e.human.hw * s * .46 : e.t === 2 ? Math.max(hw, hh) * .97 : Math.min(hw * .8, hh * 1.25), ix = e.human ? hx2 : pupC ? pupC.x : cx, iy = e.human ? hy2 : pupC ? (pupC.y + cy) / 2 : cy;
+      if (pupC && (Math.abs(Math.cos(pupC.ang)) > .7 || pupC.rx < pupC.ry * 1.6)) { const m = Math.sqrt(pupC.rx * pupC.ry); pupC.rx = pupC.ry = m; pupC.ang = 0; }
+      const pu = pupC ? {...pupC, rx: Math.min(pupC.rx, ri * .7), ry: Math.min(pupC.ry, ri * .7)} : {x: ix, y: iy, rx: ri * .42, ry: ri * .42, ang: 0};
+      const inP = i => { const dx = i % N + .5 - pu.x, dy = ((i / N) | 0) + .5 - pu.y, ca = Math.cos(pu.ang), sa = Math.sin(pu.ang); return ((dx * ca + dy * sa) / pu.rx) ** 2 + ((-dx * sa + dy * ca) / pu.ry) ** 2 < 1.2; };
+      for (let k = shines.length - 1; k >= 0; k--) { const sh = shines[k]; if (Math.hypot(sh.x - ix, sh.y - iy) > ri * 1.05 || (k && sh.cp.length < shines[0].cp.length * .5)) shines.splice(k, 1); } // the shine is on the iris; a wet lid is not a shine
+      const inSh = new Uint8Array(n); for (const sh of shines) for (const i of sh.cp) inSh[i] = 1;
+      // the colours of the iris, from the middle out to its edge, and of the skin around it
+      const bins = [0, 1, 2, 3].map(() => []), pc = [0, 0, 0, 0], top = [0, 0], bot = [0, 0];
+      for (const i of ids) { if (inSh[i]) continue; if (pupC && inP(i)) { pc[0] += Rg[i]; pc[1] += Gg[i]; pc[2] += Bg[i]; pc[3]++; continue; } const dx = i % N + .5 - ix, dy = ((i / N) | 0) + .5 - iy, r = Math.hypot(dx, dy) / ri, k = r < .55 ? 0 : r < .82 ? 1 : r < 1.05 ? 2 : 3; bins[k].push(i); if (r < 1) { if (dy < -ri * .3) { top[0] += Lu[i]; top[1]++; } else if (dy > ri * .2) { bot[0] += Lu[i]; bot[1]++; } } }
+      let cols = bins.map((b, k) => { if (b.length < 3) return null; const o0 = b.sort((p, q) => Lu[p] - Lu[q]), o = e.human && k < 3 ? o0.slice(0, Math.ceil(o0.length * .5)) : o0.slice(k === 3 && !e.human ? 0 : Math.floor(o0.length * (k === 3 ? .6 : .45))); let r = 0, g = 0, bb = 0; for (const i of o) { r += Rg[i]; g += Gg[i]; bb += Bg[i]; } return [r / o.length, g / o.length, bb / o.length]; }); cols[2] = cols[2] || cols[1] || cols[0] || [60, 50, 50]; cols[1] = cols[1] || cols[2]; cols[0] = cols[0] || cols[1]; cols[3] = cols[3] || cols[2].map(v => v * .55);
+      if (e.human) for (let k = 0; k < 3; k++) { const [r, g, b] = cols[k]; if (r > g && b > g) cols[k] = [r, g, Math.min(b, g * .85)]; } // a person's iris is never purple: a pink skin glow or a blue sky glint mixed into brown; keep the brown
+      const pcol = pc[3] ? [pc[0] / pc[3], pc[1] / pc[3], pc[2] / pc[3]].map(v => Math.min(v * .75, 40)) : [22, 20, 22];
+      const fix = ([r, g, b], f) => { const L = lum(r, g, b); if (!colour) return colHex(L, L, L); return colHex(L + (r - L) * f, L + (g - L) * f, L + (b - L) * f); };
+      const G2 = (u, v) => [gx + u / s, gy + v / s], open = P([...e.poly.flatMap(([u, v]) => G2(u, v)), ...G2(...e.poly[0])]), [Ix, Iy] = G2(ix, iy), Ri = ri / s;
+      x.save(); x.beginPath(); for (let i = 0; i < open.pts.length; i += 2) x[i ? 'lineTo' : 'moveTo'](open.pts[i], open.pts[i + 1]); x.closePath(); x.fillStyle = fix(cols[3], 1); x.fill(); x.clip();
+      const gr = x.createRadialGradient(Ix, Iy, 0, Ix, Iy, Ri); gr.addColorStop(0, fix(cols[0], 1.25)); gr.addColorStop(.5, fix(cols[0], 1.25)); gr.addColorStop(.78, fix(cols[1], 1.25)); gr.addColorStop(1, fix(cols[2], 1.2));
+      x.fillStyle = gr; x.beginPath(); x.arc(Ix, Iy, Ri, 0, Math.PI * 2); x.fill();
+      if (top[1] && bot[1] && bot[0] / bot[1] - top[0] / top[1] > 10) { const [, Ty] = G2(0, iy - ri); const lg = x.createLinearGradient(0, Ty, 0, Iy); lg.addColorStop(0, 'rgba(20,18,20,.55)'); lg.addColorStop(1, 'rgba(20,18,20,0)'); x.fillStyle = lg; x.fillRect(Ix - Ri - 2, Ty - 2, 2 * Ri + 4, Iy - Ty + 2); } // the shadow of the upper lid on the iris
+      const [Px, Py] = G2(pu.x, pu.y); x.fillStyle = colHex(...pcol); x.beginPath(); x.ellipse(Px, Py, pu.rx / s, pu.ry / s, pu.ang, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#ffffff'; for (const sh of shines) { const [Sx, Sy] = G2(sh.x, sh.y); x.beginPath(); x.ellipse(Sx, Sy, Math.max(.6, sh.rx / s), Math.max(.6, sh.ry / s), sh.ang, 0, Math.PI * 2); x.fill(); }
+      x.restore();
+      // the pencil lines: the opening, the edge of the iris where it shows, the pupil and the shine
+      const lines = [open], arc = []; let run = [];
+      for (let k = 0; k <= 64; k++) { const a = k / 64 * Math.PI * 2, u = ix + Math.cos(a) * ri, v = iy + Math.sin(a) * ri, ii = Math.round(v - .5) * N + Math.round(u - .5), ok = u > 0 && v > 0 && u < N && v < N && O[ii] > .93; if (ok) run.push(...G2(u, v)); else { if (run.length >= 8) arc.push(run); run = []; } }
+      if (run.length >= 8) { if (arc.length && arc[0].length && Math.hypot(arc[0][0] - run[run.length - 2], arc[0][1] - run[run.length - 1]) < 1) arc[0] = [...run, ...arc[0]]; else arc.push(run); }
+      for (const a of arc) lines.push(P(a));
+      const ring = (o, rx, ry, ang) => { const pts = [], ca = Math.cos(ang), sa = Math.sin(ang); for (let k = 0; k <= 24; k++) { const a = k / 24 * Math.PI * 2, u = Math.cos(a) * rx, v = Math.sin(a) * ry; pts.push(...G2(o.x + u * ca - v * sa, o.y + u * sa + v * ca)); } return P(pts); };
+      lines.push(ring(pu, pu.rx, pu.ry, pu.ang)); for (const sh of shines) if (Math.max(sh.rx, sh.ry) / s >= .8) lines.push(ring(sh, sh.rx, sh.ry, sh.ang));
+      lines.forEach((q, k) => q.wk = k ? .65 : .9); // fine lines for the small things inside the eye
+      { let a = 1e9, b = -1e9, c2 = 1e9, d2 = -1e9; for (let i = 0; i < open.pts.length; i += 2) { a = Math.min(a, open.pts[i]); b = Math.max(b, open.pts[i]); c2 = Math.min(c2, open.pts[i + 1]); d2 = Math.max(d2, open.pts[i + 1]); } e.open = {x: (a + b) / 2, y: (c2 + d2) / 2, rx: (b - a) / 2, ry: (d2 - c2) / 2}; }
+      e.lines = lines; e.ax = hw / s * 1.2 + 2; e.ay = hh / s * 1.25 + 2; e.col = cols[1].map(v => v); continue;
+    }
+    const dl = (i, C) => (Lb[i] - C[0]) ** 2 + ((Ab[i] - C[1]) ** 2 + (Bb[i] - C[2]) ** 2) * 1.5;
+    const sorted = ids.map(i => Lb[i]).sort((a, b) => a - b), at = f => { const L = sorted[Math.min(sorted.length - 1, Math.floor(f * sorted.length))]; let bi = ids[0], bd = 1e9; for (const i of ids) if (Math.abs(Lb[i] - L) < bd) { bd = Math.abs(Lb[i] - L); bi = i; } return [Lb[bi], Ab[bi], Bb[bi]]; };
+    let cen = (cartoon ? [.03, .5, .98] : [.03, .3, .65, .985]).map(at);
+    for (let it = 0; it < 8; it++) { const S = cen.map(() => [0, 0, 0, 0]); for (let k = 0; k < ids.length; k += 2) { const i = ids[k]; let b = 0, bv = 1e18; cen.forEach((C, j) => { const dv = dl(i, C); if (dv < bv) { bv = dv; b = j; } }); const t = S[b]; t[0] += Lb[i]; t[1] += Ab[i]; t[2] += Bb[i]; t[3]++; } cen = cen.map((C, j) => S[j][3] ? [S[j][0] / S[j][3], S[j][1] / S[j][3], S[j][2] / S[j][3]] : null).filter(Boolean); }
+    for (let a = 0; a < cen.length; a++) for (let b = cen.length - 1; b > a; b--) if (Math.sqrt((cen[a][0] - cen[b][0]) ** 2 + ((cen[a][1] - cen[b][1]) ** 2 + (cen[a][2] - cen[b][2]) ** 2) * 1.5) < (cartoon ? 20 : 9)) cen.splice(b, 1); // the same colour twice is one band
+    cen.sort((a, b) => a[0] - b[0]);
+    if (cartoon) for (let j = cen.length - 2; j >= 1; j--) { const A = cen[j - 1], B = cen[j + 1], C = cen[j], dv = B.map((v, k) => v - A[k]), L2 = dv.reduce((t2, v) => t2 + v * v, 0) || 1, f = Math.max(0, Math.min(1, dv.reduce((t2, v, k) => t2 + v * (C[k] - A[k]), 0) / L2)); if (Math.hypot(...C.map((v, k) => v - A[k] - dv[k] * f)) < 9) cen.splice(j, 1); } // the soft edge between two flat colours is not a colour of its own
+    const kC = cen.length, lb = new Int8Array(n).fill(-1);
+    for (const i of ids) { let b = 0, bv = 1e18; cen.forEach((C, j) => { const dv = dl(i, C); if (dv < bv) { bv = dv; b = j; } }); lb[i] = b; }
+    if (!cartoon) { const vt = cen.map((C, j) => { const a = new Float32Array(n); for (const i of ids) if (lb[i] === j) a[i] = 1; return blurWH(a, N, N, Math.max(1, Math.round(s * .35))); }); for (const i of ids) { let b = lb[i]; for (let j = 0; j < kC; j++) if (vt[j][i] > vt[b][i]) b = j; lb[i] = b; } } // clean edges, no specks
+    const col = cen.map(() => [0, 0, 0, 0]), col2 = cen.map(() => [0, 0, 0, 0]); for (const i of ids) { const j = lb[i], core = dl(i, cen[j]) < 120, t = core ? col[j] : col2[j]; t[0] += Rg[i]; t[1] += Gg[i]; t[2] += Bg[i]; t[3]++; } col.forEach((t, j) => { if (t[3] < 4) col[j] = col2[j].map((v, k) => v + t[k]); });
+    const rgb = col.map(t => t[3] ? [t[0] / t[3], t[1] / t[3], t[2] / t[3]] : [0, 0, 0]).map(([r, g, b]) => { if (!colour) { const L = lum(r, g, b); return [L, L, L]; } if (cartoon) { const L = lum(r, g, b), ch = Math.max(r, g, b) - Math.min(r, g, b); return L > 200 && ch < 20 ? [255, 255, 255] : [r, g, b]; } const L = lum(r, g, b), f = 1.25; return [L + (r - L) * f, L + (g - L) * f, L + (b - L) * f]; }); // pencils: a touch brighter colour than the photo
+    // paint the bands: smooth edges, the shape of the photo's own eye
+    const gcv = document.createElement('canvas'); gcv.width = N; gcv.height = N; const gx2 = gcv.getContext('2d'), im = gx2.createImageData(N, N), dt = im.data;
+    for (let i = 0; i < n; i++) { const a = Math.max(0, Math.min(1, (O[i] - thr + .15) / .3)); if (a <= 0) continue; let j = lb[i]; if (j < 0) { let bv = 1e9; for (const [k, q] of [[i - 1, 1], [i + 1, 1], [i - N, 1], [i + N, 1]]) if (k >= 0 && k < n && lb[k] >= 0 && q < bv) { j = lb[k]; bv = q; } if (j < 0) j = 0; } const C = rgb[j]; dt[i * 4] = C[0]; dt[i * 4 + 1] = C[1]; dt[i * 4 + 2] = C[2]; dt[i * 4 + 3] = a * 255; }
+    gx2.putImageData(im, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(gcv, gx, gy, N / s, N / s);
+    // the pencil lines: the eye's outline, then the shapes inside it (pupil, shine, the edge of the iris)
+    const outline = (mk) => trace(mk);
+    const rayline = (mk, cx, cy) => { const pts = [], rs = []; const K2 = 48; for (let k = 0; k < K2; k++) { const a = k / K2 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a); let r = 0; for (let t = .25; t < N; t += .25) { const u = Math.round(cx + ca * t), v = Math.round(cy + sa * t); if (u < 0 || v < 0 || u >= N || v >= N) break; if (mk[v * N + u]) r = t; } rs.push(r + .5); }
+      const sm2 = rs.map((r, k) => (rs[(k + K2 - 1) % K2] + 2 * r + rs[(k + 1) % K2]) / 4); for (let k = 0; k <= K2; k++) { const a = k / K2 * Math.PI * 2; pts.push(gx + (cx + .5 + Math.cos(a) * sm2[k % K2]) / s, gy + (cy + .5 + Math.sin(a) * sm2[k % K2]) / s); } return P(pts); };
+    let cx = 0, cy = 0; for (let i = 0; i < n; i++) if (inO[i]) { cx += i % N; cy += (i / N) | 0; } cx /= area; cy /= area;
+    const lines = [outline(inO)];
+    const seen = new Uint8Array(n), comps = [];
+    for (const s0 of ids) { if (seen[s0]) continue; const j = lb[s0], st = [s0], cp = [s0]; seen[s0] = 1; let edge = false;
+      while (st.length) { const i = st.pop(), u = i % N; for (const k of [u > 0 ? i - 1 : -1, u < N - 1 ? i + 1 : -1, i - N, i + N]) { if (k < 0 || k >= n || !inO[k]) { edge = true; continue; } if (!seen[k] && lb[k] === j) { seen[k] = 1; st.push(k); cp.push(k); } } }
+      let sx = 0, sy = 0; for (const i of cp) { sx += i % N; sy += (i / N) | 0; } comps.push({j, cp, a: cp.length, edge, x: sx / cp.length, y: sy / cp.length}); }
+    const pupil = comps.filter(q => q.j === 0 && q.a < area * .5 && q.a > area * .02 && (!q.edge || kC > 2)).sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))[0];
+    const inner = comps.filter(q => q !== pupil && !q.edge && q.a >= Math.max(area * .015, s * s * 1.2) && q.a < area * .7).sort((a, b) => b.a - a.a).slice(0, 3);
+    for (const q of [...(pupil ? [pupil] : []), ...inner]) { const mk = new Uint8Array(n); for (const i of q.cp) mk[i] = 1; lines.push(outline(mk)); }
+    lines.forEach((q, k) => q.wk = k ? .65 : .9);
+    { const o = lines[0].pts; let a = 1e9, b = -1e9, c2 = 1e9, d2 = -1e9; for (let i = 0; i < o.length; i += 2) { a = Math.min(a, o[i]); b = Math.max(b, o[i]); c2 = Math.min(c2, o[i + 1]); d2 = Math.max(d2, o[i + 1]); } if (o.length) e.open = {x: (a + b) / 2, y: (c2 + d2) / 2, rx: (b - a) / 2, ry: (d2 - c2) / 2}; }
+    e.lines = lines;
+    let ux0 = N, ux1 = 0, uy0 = N, uy1 = 0; for (let i = 0; i < n; i++) if (inO[i]) { const u = i % N, v = (i / N) | 0; ux0 = Math.min(ux0, u); ux1 = Math.max(ux1, u); uy0 = Math.min(uy0, v); uy1 = Math.max(uy1, v); }
+    const ax = (ux1 - ux0 + 1) / s / 2, ay = (uy1 - uy0 + 1) / s / 2; e.ax = ax * 1.2 + 2; e.ay = ay * 1.25 + 2;
+    const chroma = rgb.map(([r, g, b]) => Math.max(r, g, b) - Math.min(r, g, b)), best = chroma.indexOf(Math.max(...chroma)); if (chroma[best] > 30) e.col = rgb[best]; // the eye's colour pencil
   }
   return c;
 }
@@ -1378,13 +1485,13 @@ function labelSteps() { // the name and the instructions of each step, in words 
       else e.text = (closed ? `${where}: draw a closed shape starting in square ${c0}.` : `${where}: start in square ${c0} and draw a ${shape}${dir ? ' ' + dir : ''} to square ${c1}.`) + (ps.length > 1 ? ` Then add ${ps.length === 2 ? 'the short line' : `the ${ps.length - 1} short lines`} next to it.` : '') + ' The new line is shown in red.';
     }
     else if (e.role === 'eyes') { const one = e.eyes < 2, c0 = cell(e.paths[0].pts[0], e.paths[0].pts[1]), c1 = cell(e.paths[e.paths.length - 1].pts[0], e.paths[e.paths.length - 1].pts[1]); e.short = one ? 'Eye' : 'Eyes';
-      e.text = kidT ? (one ? 'Draw the eye. Put a circle inside it.' : 'Draw two eyes. Put a circle inside each one.') : one ? `Draw the eye in square ${c0}: first its shape, then a circle inside for the coloured part, and a small circle for the pupil. Look at the photo to see where it looks.` : `Draw the eyes in squares ${c0} and ${c1}: first the shape of each eye, the same size and level, then a circle inside for the coloured part and a small circle for the pupil. Look at the photo to see where they look.`; }
+      e.text = kidT ? (one ? 'Draw the eye with the same shape as in the photo. Then draw the dark spot inside it.' : 'Draw the two eyes with the same shape as in the photo. Then draw the dark spot inside each one.') : one ? `Draw the eye in square ${c0}: copy the shape of its outline from the photo, then the round coloured part, the pupil and the little shine, each just where the photo has them.` : `Draw the eyes in squares ${c0} and ${c1}: copy the shape of each eye's outline from the photo, then the round coloured part, the pupil and the little shine, each just where the photo has them.`; }
     else if (e.role === 'nose') { const c0 = cell(e.paths[0].pts[0], e.paths[0].pts[1]); e.short = 'Nose'; e.text = kidT ? 'Draw the nose under the eyes.' : `Draw the nose in square ${c0}. Look at its shape in the photo and how far it is below the eyes.`; }
     else if (e.role === 'mouth') { e.short = 'Mouth'; e.text = kidT ? 'Draw the mouth under the nose.' : 'Draw the mouth: the line under the nose and the line of the mouth. Copy how they bend in the photo.'; }
     else if (e.role === 'facelines') { e.short = 'Face lines'; e.text = 'Add the small lines of the face, around the eyes and the nose. Keep them light and short.'; }
     else if (e.role === 'erase') { e.short = 'Rub out the guides'; e.text = kidT ? 'Rub out the box and the middle lines.' : 'Gently rub out the box, the middle lines' + (e.circles ? ' and the circles' : '') + '. Now you can see your clean drawing.'; }
     else if (e.role === 'colour') { const p = e.pencil.toLowerCase(); e.short = `Colour: ${p}`; e.text = kidT ? `Colour the ${p} parts.` : `Colour the ${p} parts with your ${p} pencil. Match the colour in the photo, and colour gently so the lines still show.`; }
-    else if (e.role === 'eyecol') { const nm = colourOn ? pencilName(pencilFor(lab(...eyesNow[0].col))).toLowerCase() : 'gray'; e.short = e.nose ? 'Eyes and nose' : 'The eyes'; e.text = (kidT ? `Colour the eyes ${nm}. Make the middle black and leave a little white dot.` : `Colour the eyes: the round part ${nm}, the pupil black, and leave a little white dot for the shine, in the same place as in the photo.`) + (e.nose ? ` Colour the nose ${e.nose}.` : ''); }
+    else if (e.role === 'eyecol') { const nm = colourOn ? pencilName(pencilFor(lab(...eyesNow[0].col))).toLowerCase() : 'gray'; e.short = e.nose ? 'Eyes and nose' : 'The eyes'; e.text = (kidT ? `Colour the eyes ${nm}. Make the middle black and leave a little white dot.` : `Colour the eyes like the photo: the round part ${nm}, lighter in the middle and darker at its edge, the pupil black, and leave the shine white.`) + (e.nose ? ` Colour the nose ${e.nose}.` : ''); }
     else if (e.role === 'fill') { e.short = 'Fill the dark parts'; e.text = kidT ? 'Colour the dark parts black and gray.' : 'Fill the darkest parts in black and the medium-dark parts in gray. Keep the fills flat and even, and stay inside the lines.'; }
     else if (e.role === 'shade') { e.short = 'Shading'; e.text = `${e.how} Leave the lightest parts white, shade the middle tones gently, and press harder for the darkest parts.`; }
   }
@@ -1474,10 +1581,19 @@ function build() {
   const alive = ['bird', 'cat', 'cow', 'dog', 'horse', 'person', 'sheep'].includes(segNow && segNow.kind) || LIVING.includes(what.kind);
   const taps = !tutBoost && lastImg && eyeTaps.get(lastImg);
   eyesNow = taps ? eyesAt(gc, d, taps) : alive || cartoon ? findEyes(d, gc, exact || inS, cartoon) : [];
+  const pEyes = taps && segNow && segNow.kind === 'person' && taps.length === 2 ? taps : !taps && !eyesNow.length && faceNow && faceNow.img === lastImg ? faceNow.eyes : null;
+  if (pEyes) { // a person: the face finder (or the person's taps) showed where the eyes are
+    eyesNow = eyesAt(gc, d, pEyes); const [a, b] = pEyes.map(([u, v]) => [u * W, v * H]).sort((p, q) => p[0] - q[0]), sep = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    if (eyesNow.length === 2) eyesNow.forEach((e, k) => { const p = k ? b : a; e.x = p[0]; e.y = p[1]; e.human = {x: p[0], y: p[1], hw: sep * .24, ang}; }); }
   const eyeCv = eyesNow.length ? drawEyes(eyesNow, gc, d, colourOn) : null; // drawn like a person would draw them, not copied from the photo
   const mid = q => { let sx = 0, sy = 0, c = 0; for (let i = 0; i < q.pts.length; i += 2) { sx += q.pts[i]; sy += q.pts[i + 1]; c++; } return [sx / c, sy / c]; };
   const inEye = q => { const [sx, sy] = mid(q); return eyesNow.some(e => ((sx - e.x) / (e.ax + 2)) ** 2 + ((sy - e.y) / (e.ay + 2)) ** 2 < 1); };
   if (eyesNow.length) features = features.filter(q => !inEye(q));
+  const outEye = ps => { const op = eyesNow.map(e => e.open).filter(Boolean); if (!op.length) return ps; const res = []; // no other line runs across an eye
+    for (const p of ps) { let run = []; const flush = () => { if (run.length >= 4) { let L = 0; for (let i = 2; i < run.length; i += 2) L += Math.hypot(run[i] - run[i - 2], run[i + 1] - run[i - 1]); if (L >= K / 200) res.push({...p, pts: run, len: L}); } run = []; };
+      for (let i = 0; i < p.pts.length; i += 2) { const X = p.pts[i], Y = p.pts[i + 1]; if (op.some(o => ((X - o.x) / (o.rx + 1.5)) ** 2 + ((Y - o.y) / (o.ry + 1.5)) ** 2 < 1)) flush(); else run.push(X, Y); } flush(); }
+    return res; };
+  if (eyesNow.length) { main.splice(0, main.length, ...outEye(main)); features = outEye(features); }
   const eyeLines = eyesNow.flatMap(e => e.lines);
   // the nose, the mouth and the little face lines: always part of the lesson when we know where the face is
   const fp = faceParts(gc, d, eyesNow, exact || inS, nearMask(main, Math.max(3, Math.round(K / 110)))), fpAll = [...(fp.nose ? [fp.nose] : []), ...fp.mouth, ...fp.lines];
@@ -1845,7 +1961,7 @@ const BREED = { // a few extra words for some dogs
 const what = {img: null, model: null, loading: null};
 const scripts = {}, addScript = url => scripts[url] || (scripts[url] = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = url; sc.onload = ok; sc.onerror = () => { delete scripts[url]; no(url); }; document.head.appendChild(sc); }));
 const PASCAL = ['background', 'plane', 'bicycle', 'bird', 'boat', 'bottle', 'bus', 'car', 'cat', 'chair', 'cow', 'table', 'dog', 'horse', 'motorbike', 'person', 'plant', 'sheep', 'sofa', 'train', 'screen'];
-const cut = {loading: null, off: false, cache: new WeakMap()};
+const face = {loading: null}, cut = {loading: null, off: false, cache: new WeakMap()};
 function cutModel() {
   if (cut.off) return Promise.resolve(null);
   return cut.loading || (cut.loading = (async () => {
@@ -1853,6 +1969,20 @@ function cutModel() {
     if (!window.deeplab) await addScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/deeplab@0.2.2/dist/deeplab.min.js');
     return deeplab.load({base: 'pascal', quantizationBytes: 2});
   })().catch(() => { cut.off = true; return null; }));
+}
+let faceNow = null; // where a person's eyes are, from the face finder
+function faceModel() {
+  return face.loading || (face.loading = (async () => {
+    if (!window.tf) await addScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
+    if (!window.blazeface) await addScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/blazeface@0.1.0/dist/blazeface.min.umd.js');
+    return blazeface.load();
+  })().catch(() => null));
+}
+async function findFace(img, c) { // a person's face: the two eyes, only when the finder is sure
+  try { const m = await faceModel(); if (!m) return null; const ps = await m.estimateFaces(c, false); let best = null, ba = 0;
+    for (const p of ps || []) { const pr = Array.isArray(p.probability) ? p.probability[0] : +p.probability, a = (p.bottomRight[0] - p.topLeft[0]) * (p.bottomRight[1] - p.topLeft[1]); if (pr > .92 && a > ba) { ba = a; best = p; } }
+    if (!best || ba < c.width * c.height * .004) return null; const [e1, e2] = best.landmarks; if (Math.hypot(e1[0] - e2[0], e1[1] - e2[1]) < 8) return null;
+    return {img, eyes: [e1, e2].map(([x, y]) => [x / c.width, y / c.height])}; } catch (e) { return null; }
 }
 function cutout(img) { // the exact shape of the subject, worked out once per picture
   if (cut.cache.has(img)) return cut.cache.get(img);
@@ -1954,6 +2084,10 @@ function load(img, sample) {
     for (const c of [cv, lineCv, colCv, shCv, toneCv]) { c.width = W; c.height = H; }
     pip.width = W; pip.height = H; pip.getContext('2d').drawImage(src, 0, 0);
     cacheUpto = 0; shownStep = -2;
+    if (segNow && segNow.kind === 'person' && !eyeTaps.get(img) && !(faceNow && faceNow.img === img)) { $('#busyTxt').textContent = 'Finding the eyes\u2026'; return within(findFace(img, src), 8000); }
+  }).then(fn => {
+    if (gen !== loadGen) return;
+    if (fn) faceNow = fn;
     build();
     $('#track').querySelectorAll('span').forEach(s => s.remove());
     $('#track').insertAdjacentHTML('afterbegin', CH.map((c, k) => `<span style="flex:${chStart[k + 1] - chStart[k]}"><i></i></span>`).join(''));
